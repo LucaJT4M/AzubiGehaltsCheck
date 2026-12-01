@@ -402,3 +402,79 @@ main {
   font-size: 13px;
   color: #64748B;
 }
+
+/* Fragebogen */
+
+.check-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+.check-intro {
+  color: var(--color-text-muted);
+  margin: 0 0 32px;
+}
+
+.check-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: none; /* für <fieldset> */
+  margin: 0;
+  padding: 0;
+}
+
+.form-field label,
+.form-field legend {
+  font-weight: 700;
+  padding: 0;
+}
+
+.form-field input[type='number'],
+.form-field select {
+  font: inherit;
+  padding: 12px 14px;
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--color-text);
+}
+
+.form-field input:focus,
+.form-field select:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.form-hint {
+  font-size: 14px;
+  color: var(--color-text-soft);
+}
+
+.radio-group {
+  display: flex;
+  gap: 12px;
+}
+
+.radio-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500 !important;
+  padding: 12px 20px;
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.check-form .button-primary {
+  align-self: flex-start;
+  cursor: pointer;
+}
