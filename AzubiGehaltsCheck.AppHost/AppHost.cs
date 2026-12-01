@@ -2,6 +2,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // PostgreSQL server
 var postgres = builder.AddPostgres("postgres")
+    .WithPgAdmin()
     .WithDataVolume();
 
 // Application database
