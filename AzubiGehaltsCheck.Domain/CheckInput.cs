@@ -1,16 +1,18 @@
 namespace AzubiGehaltsCheck.Domain.Check;
 
-/// Art der Ausbildung
-public enum Ausbildungsart
+/// <summary>Art der Ausbildung.</summary>
+public enum TrainingType
 {
-    Betrieblich,
-    Schulisch
+    /// <summary>Betriebliche bzw. duale Ausbildung.</summary>
+    InCompany,
+    /// <summary>Schulische Ausbildung.</summary>
+    SchoolBased
 }
 
-/// Antworten aus dem Fragebogen
-public record CheckEingaben(
-    int Geburtsjahr,
-    Ausbildungsart Ausbildungsart,
-    decimal Bruttoverguetung,
-    bool WohntBeiEltern,
-    decimal ArbeitswegKm);
+/// <summary>Antworten aus dem Fragebogen.</summary>
+public record CheckInput(
+    int BirthYear,
+    TrainingType TrainingType,
+    decimal GrossSalary,
+    bool LivesWithParents,
+    decimal CommuteKm);

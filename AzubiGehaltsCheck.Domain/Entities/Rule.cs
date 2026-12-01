@@ -1,37 +1,38 @@
-using AzubiGehaltsCheck.Entities.Leistung;
-
 namespace AzubiGehaltsCheck.Domain.Entities;
 
-/// Eine Bedingung einer Leistung, z. B. "Alter KleinerAls 25".
+/// <summary>
+/// Eine Bedingung einer Leistung, z. B. "Age LessThan 25".
 /// Eine Leistung passt nur, wenn ALLE ihre Regeln erfüllt sind.
-public class Regel
+/// </summary>
+public class Rule
 {
     public int Id { get; set; }
-    public int LeistungId { get; set; }
-    public Leistung? Leistung { get; set; }
+    public int BenefitId { get; set; }
+    public Benefit? Benefit { get; set; }
 
-    public RegelFeld Feld { get; set; }
-    public RegelOperator Operator { get; set; }
-    ///Vergleichswert als Text, z. B. "25", "true" oder "betrieblich".
-    public required string Wert { get; set; }
+    public RuleField Field { get; set; }
+    public RuleOperator Operator { get; set; }
+    /// <summary>Vergleichswert als Text, z. B. "25", "true" oder "InCompany".</summary>
+    public required string Value { get; set; }
 }
 
-/// Felder aus dem Fragebogen, auf die sich eine Regel beziehen kann
-public enum RegelFeld
+/// <summary>Felder aus dem Fragebogen, auf die sich eine Regel beziehen kann.</summary>
+public enum RuleField
 {
-    Alter,
-    Ausbildungsart,
-    Bruttoverguetung,
-    WohntBeiEltern,
-    ArbeitswegKm
+    Age,
+    TrainingType,
+    GrossSalary,
+    LivesWithParents,
+    CommuteKm
 }
 
-public enum RegelOperator
+/// <summary>Vergleichsoperatoren für Regeln.</summary>
+public enum RuleOperator
 {
-    Gleich,
-    Ungleich,
-    KleinerAls,
-    KleinerGleich,
-    GroesserAls,
-    GroesserGleich
+    Equal,
+    NotEqual,
+    LessThan,
+    LessThanOrEqual,
+    GreaterThan,
+    GreaterThanOrEqual
 }
