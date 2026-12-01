@@ -15,8 +15,12 @@ public class RuleEvaluatorTests
         TrainingType trainingType = TrainingType.InCompany,
         decimal grossSalary = 900m,
         bool livesWithParents = false,
-        decimal commuteKm = 10m) =>
-        new(birthYear, trainingType, grossSalary, livesWithParents, commuteKm);
+        decimal commuteKm = 10m,
+        bool previousQualification = false,
+        bool isMarried = false,
+        bool childrenInHousehold = false) =>
+        new(birthYear, trainingType, grossSalary, livesWithParents, commuteKm,
+            previousQualification, isMarried, childrenInHousehold);
 
     private static Rule CreateRule(RuleField field, RuleOperator op, string value) =>
         new() { Field = field, Operator = op, Value = value };

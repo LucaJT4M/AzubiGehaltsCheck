@@ -31,7 +31,7 @@ export function Layout() {
 
       <footer className="site-footer">
         <div className="container footer-inner">
-          <span>Azubi-Gehalt-Check · Schulprojekt · keine Rechtsberatung</span>
+          <span>Azubi-Gehalt-Check · keine Rechtsberatung</span>
         </div>
       </footer>
     </div>

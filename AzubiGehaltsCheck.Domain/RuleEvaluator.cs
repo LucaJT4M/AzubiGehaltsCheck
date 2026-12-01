@@ -14,10 +14,9 @@ public static class RuleEvaluator
     public static IReadOnlyList<Benefit> FindMatchingBenefits(
         IEnumerable<Benefit> benefits, CheckInput input, DateOnly referenceDate)
     {
-        return benefits
+        return [.. benefits
             .Where(b => IsAvailable(b, referenceDate))
-            .Where(b => b.Rules.All(r => IsSatisfied(r, input, referenceDate)))
-            .ToList();
+            .Where(b => b.Rules.All(r => IsSatisfied(r, input, referenceDate)))];
     }
 
     /// Aktiv und Stichtag liegt im Gültigkeitszeitraum (Grenzen inklusive)
@@ -41,6 +40,9 @@ public static class RuleEvaluator
             RuleField.CommuteKm => CompareNumber(input.CommuteKm, rule),
             RuleField.LivesWithParents => CompareBool(input.LivesWithParents, rule),
             RuleField.TrainingType => CompareText(input.TrainingType.ToString(), rule),
+            RuleField.PreviousQualification => CompareBool(input.PreviousQualification, rule),
+            RuleField.IsMarried => CompareBool(input.IsMarried, rule),
+            RuleField.ChildrenInHousehold => CompareBool(input.ChildrenInHousehold, rule),
             _ => false
         };
 

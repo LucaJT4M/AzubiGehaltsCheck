@@ -1,5 +1,8 @@
+using AzubiGehaltsCheck.Api.DTOs;
+using AzubiGehaltsCheck.Domain.Check;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace AzubiGehaltsCheck.Api.Controllers
 {
@@ -10,9 +13,18 @@ namespace AzubiGehaltsCheck.Api.Controllers
         private readonly ApplicationDbContext _dbContext = dbContext;
 
         [HttpPost]
-        public async Task<ActionResult<string>> CheckForBenefitWithoutSaving()
+        public async Task<ActionResult<IEnumerator<BenefitMatchDto>>> CheckForBenefitWithoutSaving(
+            [FromBody] CheckInput input, CancellationToken ct
+        )
         {
-            return "checkt";
+            var benefits = await _dbContext.Benefits
+                .Include(b => b.Rules)
+                .Where(b => b.IsActive)
+                .ToListAsync(ct);
+
+            var matches = RuleEvaluator.FindMatchingBenefits(benefits, input, DateOnly.FromDateTime(DateTime.UtcNow));
+
+            return Ok(matches.Select(b => new BenefitMatchDto(b.Id, b.Name, b.Description, b.ApplicationUrl, b.Source, b.ValidFrom, b.ValidUntil)));
         }
     }
 }
