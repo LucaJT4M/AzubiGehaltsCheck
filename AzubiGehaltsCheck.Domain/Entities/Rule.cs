@@ -23,7 +23,10 @@ public enum RuleField
     TrainingType,
     GrossSalary,
     LivesWithParents,
-    CommuteKm
+    CommuteKm,
+    PreviousQualification,
+    IsMarried,
+    ChildrenInHousehold
 }
 
 /// <summary>Vergleichsoperatoren für Regeln.</summary>

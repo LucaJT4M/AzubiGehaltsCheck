@@ -15,4 +15,7 @@ public record CheckInput(
     TrainingType TrainingType,
     decimal GrossSalary,
     bool LivesWithParents,
-    decimal CommuteKm);
+    decimal CommuteKm,
+    bool PreviousQualification,
+    bool IsMarried,
+    bool ChildrenInHousehold);
