@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using AzubiGehaltsCheck.Infrastructure;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
@@ -8,13 +9,12 @@ using System.Text.Json.Serialization;
 
 // config for the secret auth key stored in user secrets (when local dev)
 var builder = WebApplication.CreateBuilder(args);
-var jwtSettings = builder.Configuration.GetSection("Authentication:Jwt");
-var issuer = jwtSettings["Issuer"] ?? throw new InvalidOperationException("JWT issuer is not configured.");
-var audience = jwtSettings["Audience"] ?? throw new InvalidOperationException("JWT audience is not configured.");
-var signingKeyBase64 = jwtSettings["SigningKey"] ?? throw new InvalidOperationException("JWT signing key is not configured.");
+// Reads the same section the Infrastructure layer binds (JwtOptions.SectionName),
+// so the key that signs and the key that validates are always the same one.
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT signing key is not configured.");
 
-var signingKeyBytes = Convert.FromBase64String(signingKeyBase64);
-if (signingKeyBytes.Length < 32)
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {
     throw new InvalidOperationException("JWT signing key must be at least 32 bytes.");
 }

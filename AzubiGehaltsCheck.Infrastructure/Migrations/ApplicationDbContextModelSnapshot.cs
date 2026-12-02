@@ -22,6 +22,40 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.AuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Successfull")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("Time")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_AuditLog");
+
+                    b.HasIndex("Time")
+                        .HasDatabaseName("IX_AuditLogs_Time");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_AuditLogs_UserId");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Benefit", b =>
                 {
                     b.Property<int>("Id")
@@ -59,6 +93,78 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
                         .HasName("PK_Benefit");
 
                     b.ToTable("Benefits");
+                });
+
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Profile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CommuteKm")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("GrossSalary")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<bool>("LivesWithParents")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("TrainingType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("YearBorn")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Profile");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Profiles_UserId");
+
+                    b.ToTable("Profiles");
+                });
+
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Result", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Inputs")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SearchOutputs")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Result");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_Results_UserId");
+
+                    b.ToTable("Results");
                 });
 
             modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Rule", b =>
@@ -284,6 +390,33 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.AuditLog", b =>
+                {
+                    b.HasOne("AzubiGehaltsCheck.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Profile", b =>
+                {
+                    b.HasOne("AzubiGehaltsCheck.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("AzubiGehaltsCheck.Domain.Entities.Profile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Result", b =>
+                {
+                    b.HasOne("AzubiGehaltsCheck.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Rule", b =>
