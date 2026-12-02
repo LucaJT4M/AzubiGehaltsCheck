@@ -27,7 +27,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
         private const string RefreshTokenHashName = "RefreshTokenHash";
         private const string RefreshTokenExpiryName = "RefreshTokenExpiryUtc";
 
-        [HttpPost("/register")]
+        [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterRequest request)
         {
             var existingUser = await _userManager.FindByEmailAsync(request.Email);
@@ -75,7 +75,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
             return await IssueTokensAsync(user);
         }
 
-        [HttpPost("/login")]
+        [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequest request)
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
@@ -117,7 +117,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
         }
 
         [Authorize]
-        [HttpGet("/me")]
+        [HttpGet("me")]
         public IActionResult Me()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -132,7 +132,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
             });
         }
 
-        [HttpPost("/refresh")]
+        [HttpPost("refresh")]
         public async Task<IActionResult> Refresh()
         {
             // get cookie refresh token
@@ -192,7 +192,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
         }
 
         [Authorize]
-        [HttpPost("/logout")]
+        [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {
             var userId = _userManager.GetUserId(User); // User var is stored in claim (you have to make sure that authorize is at the endpoint so that you get the user)
