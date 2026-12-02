@@ -4,6 +4,7 @@ using AzubiGehaltsCheck.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using System.Text.Json.Serialization;
 
 // config for the secret auth key stored in user secrets (when local dev)
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +27,9 @@ builder.Services
 builder.Services.AddOpenApi();
 builder.AddServiceDefaults();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();

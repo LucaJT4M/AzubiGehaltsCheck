@@ -10,6 +10,17 @@ type CheckFormData = {
   commuteKm: string
 }
 
+// So sieht eine passende Leistung in der Antwort von POST /api/check aus
+type BenefitMatch = {
+  id: number
+  name: string
+  description: string
+  applicationUrl: string
+  source: string
+  validFrom: string
+  validUntil: string | null
+}
+
 const emptyForm: CheckFormData = {
   birthYear: '',
   trainingType: '',
@@ -21,6 +32,9 @@ const emptyForm: CheckFormData = {
 // Fragebogen für den Anspruch-Check
 export function CheckPage() {
   const [formData, setFormData] = useState<CheckFormData>(emptyForm)
+  const [results, setResults] = useState<BenefitMatch[] | null>(null) // null = noch nicht geprüft
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Eine Funktion für alle Felder: "name" des Feldes bestimmt, welcher Wert sich ändert
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
@@ -28,10 +42,37 @@ export function CheckPage() {
     setFormData((previous) => ({ ...previous, [name]: value }))
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault() // verhindert, dass der Browser die Seite neu lädt
-    console.log('Eingaben:', formData) // vorläufig – später Aufruf von POST /api/check
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault()
+  setIsLoading(true)
+  setError(null)
+
+  try {
+    const response = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // Texte aus dem Formular in die Typen umwandeln, die das Backend erwartet
+      body: JSON.stringify({
+        birthYear: Number(formData.birthYear),
+        trainingType: formData.trainingType,
+        grossSalary: Number(formData.grossSalary),
+        livesWithParents: formData.livesWithParents === 'yes',
+        commuteKm: Number(formData.commuteKm),
+      }),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Serverfehler ${response.status}`)
+    }
+
+    const data: BenefitMatch[] = await response.json()
+    setResults(data)
+  } catch {
+    setError('Die Prüfung hat leider nicht geklappt. Bitte versuche es später noch einmal.')
+  } finally {
+    setIsLoading(false)
   }
+}
 
   return (
     <section className="check-page">
@@ -129,8 +170,47 @@ export function CheckPage() {
           <span className="form-hint">In Kilometern, von der Wohnung bis zum Betrieb.</span>
         </div>
 
-        <button type="submit" className="button-primary">Prüfen</button>
+        <button type="submit" className="button-primary" disabled={isLoading}>
+          {isLoading ? 'Wird geprüft …' : 'Prüfen'}
+        </button>
       </form>
+
+      {error && <p className="check-error" role="alert">{error}</p>}
+
+        {results !== null && (
+          <div className="check-results" aria-live="polite">
+            <h2>
+              {results.length === 0
+                ? 'Leider haben wir keine passende Leistung gefunden.'
+                : `${results.length} passende Leistung${results.length === 1 ? '' : 'en'} gefunden`}
+            </h2>
+
+            <ul className="check-result-list">
+              {results.map((benefit) => (
+                <li key={benefit.id} className="check-result-card">
+                  <h3>{benefit.name}</h3>
+                  <p>{benefit.description}</p>
+                  <div className="check-result-links">
+                    <a href={benefit.applicationUrl} target="_blank" rel="noopener noreferrer"
+                      className="button-primary">
+                      Zum Antrag
+                    </a>
+                    <a href={benefit.source} target="_blank" rel="noopener noreferrer">
+                      Quelle
+                    </a>
+                  </div>
+                  <span className="form-hint">
+                    Gültig ab {new Date(benefit.validFrom).toLocaleDateString('de-DE')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="form-hint">
+              Das Ergebnis ist eine Orientierung und keine Rechtsberatung.
+            </p>
+          </div>
+        )}
     </section>
   )
 }
