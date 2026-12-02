@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!response.ok) {
       throw new Error(await readErrorMessage(response, 'Registrierung fehlgeschlagen.'))
     }
-    await login(email, password) // nach der Registrierung direkt anmelden
+    applySession(await response.json()) // Server gibt nach der Registrierung direkt Tokens zurück
   }, [login])
 
   const logout = useCallback(async () => {

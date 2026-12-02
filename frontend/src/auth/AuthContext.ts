@@ -14,4 +14,15 @@ export type AuthContextValue = {
     logout: () => Promise<void>
 }
 
+// Fehler mit HTTP-Statuscode, damit die Seiten passende deutsche Texte zeigen können
+export class AuthError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'AuthError'
+    this.status = status
+  }
+}
+
 export const AuthContext = createContext<AuthContextValue | null>(null)
