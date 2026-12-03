@@ -8,7 +8,8 @@ export type AuthUser = {
 export type AuthContextValue = {
     user: AuthUser | null
     accessToken: string | null     // nur im Speicher, nie in localStorage (XSS-Schutz)
-    isLoading: boolean             // true, solange beim Start die Sitzung geprüft wird
+    isLoading: boolean
+    authFetch: (url: string, init?: RequestInit) => Promise<Response>             // true, solange beim Start die Sitzung geprüft wird
     login: (email: string, password: string) => Promise<void>
     register: (email: string, password: string) => Promise<void>
     logout: () => Promise<void>

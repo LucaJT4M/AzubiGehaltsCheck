@@ -723,3 +723,9 @@ main {
   font-size: 14px;
   padding: 0 8px;
 }
+
+.page-loading {
+  text-align: center;
+  padding: 64px 24px;
+  color: var(--color-text-muted);
+}
