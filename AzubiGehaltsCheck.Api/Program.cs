@@ -31,6 +31,18 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+// AutoMapper picks up every Profile-derived class (MappingProfile) in this assembly.
+// Without a license key this only logs a warning; the key comes from
+// configuration/env (AutoMapper:LicenseKey / AUTOMAPPER_LICENSE_KEY).
+builder.Services.AddAutoMapper(cfg =>
+{
+    var licenseKey = builder.Configuration["AutoMapper:LicenseKey"];
+    if (!string.IsNullOrWhiteSpace(licenseKey))
+    {
+        cfg.LicenseKey = licenseKey;
+    }
+}, typeof(Program).Assembly);
+
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(static options =>

@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using AzubiGehaltsCheck.Api.DTOs;
 using AzubiGehaltsCheck.Domain.Entities;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
@@ -11,58 +9,62 @@ using Microsoft.EntityFrameworkCore;
 namespace AzubiGehaltsCheck.Api.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
     [Authorize]
+    [Route("api/[controller]")]
     public class AccountController(ApplicationDbContext dbContext, UserManager<ApplicationUser> userManager) : ControllerBase
     {
         private readonly ApplicationDbContext _dbContext = dbContext;
         private readonly UserManager<ApplicationUser> _userManager = userManager;
 
-        [HttpGet]
-        public async Task<IActionResult> GetAccountDetails(CancellationToken ct)
+        /// <summary>
+        /// Endpunkt, welcher der User selbst triggern kann um seinen Account mit allen Daten zu löschen. Anschließend wird ein Audit erstellt.
+        /// </summary>
+        /// <param name="ct"></param>
+        /// <returns></returns>
+        [HttpDelete]
+        public async Task<IActionResult> DeleteOwnAccount(CancellationToken ct)
         {
+            // checken ob User autorisiert ist
             var userId = _userManager.GetUserId(User);
-            if (userId is null) return Unauthorized();
-
-            var profile = await _dbContext.Profiles
-                .AsNoTracking()
-                .SingleOrDefaultAsync(p => p.UserId == userId, ct);
-
-            if (profile is null) return NotFound();   // or Ok(null) if the frontend prefers that
-
-            return Ok(new UpdateProfileRequest(
-                profile.YearBorn, profile.TrainingType, profile.GrossSalary,
-                profile.LivesWithParents, profile.CommuteKm,
-                profile.PreviousQualification, profile.IsMarried, profile.ChildrenInHousehold));
-        }
-
-        [HttpPut]
-        public async Task<IActionResult> UpdateProfile(UpdateProfileRequest updateRequest, CancellationToken ct)
-        {
-            var userId = _userManager.GetUserId(User);
-            if (userId is null) return Unauthorized();
-
-            var profile = await _dbContext.Profiles
-                .SingleOrDefaultAsync(p => p.UserId == userId, ct);
-
-            if (profile is null)
+            if (userId == null)
             {
-                profile = new Profile { UserId = userId };
-                _dbContext.Profiles.Add(profile);
+                return Unauthorized();
             }
 
-            profile.YearBorn = updateRequest.YearBorn;
-            profile.TrainingType = updateRequest.TrainingType;
-            profile.GrossSalary = updateRequest.GrossSalary;
-            profile.LivesWithParents = updateRequest.LivesWithParents;
-            profile.CommuteKm = updateRequest.CommuteKm;
-            profile.PreviousQualification = updateRequest.PreviousQualification;
-            profile.IsMarried = updateRequest.IsMarried;
-            profile.ChildrenInHousehold = updateRequest.ChildrenInHousehold;
+            // Profil daten löschen
+            var profile = await _dbContext.Profiles
+                .AsNoTracking()
+                .Where(p => p.UserId == userId)
+                .FirstOrDefaultAsync(ct);
 
-            await _dbContext.SaveChangesAsync(ct);
+            if (profile == null)
+            {
+                return NotFound("No profile Data found");
+            }
+            _ = _dbContext.Profiles.Remove(profile);
 
-            return NoContent();
+            // User in User Tabelle löschen
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null) {
+                return NotFound("User not found");
+            }
+
+            var userDeleteResult = await _userManager.DeleteAsync(user);
+            if (!userDeleteResult.Succeeded)
+            {
+                return BadRequest(userDeleteResult.Errors);
+            }
+
+            // Audit Log hinzufügen
+            var newAudit = new AuditLog() {
+                UserId = userId.ToString(),
+                Action = AuditAction.Delete,
+                Time = DateTime.Now,
+                Successfull = true
+            };
+            _ = await _dbContext.AuditLogs.AddAsync(newAudit, ct);
+
+            return Ok();
         }
     }
 }
