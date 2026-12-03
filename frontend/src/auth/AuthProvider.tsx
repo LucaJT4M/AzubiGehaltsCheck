@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AuthContext, type AuthUser } from './AuthContext'
+import { AuthContext, AuthError, type AuthUser } from './AuthContext'
 
 // Antwort von /api/auth/login und /api/auth/refresh
 type TokenResponse = {
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     })
     if (!response.ok) {
-      throw new Error(await readErrorMessage(response, 'Anmeldung fehlgeschlagen.'))
+      throw new AuthError(response.status, await readErrorMessage(response, 'Anmeldung fehlgeschlagen.'))
     }
     applySession(await response.json())
   }, [applySession])
@@ -82,10 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     })
     if (!response.ok) {
-      throw new Error(await readErrorMessage(response, 'Registrierung fehlgeschlagen.'))
+      throw new AuthError(response.status, await readErrorMessage(response, 'Registrierung fehlgeschlagen.'))
     }
     applySession(await response.json()) // Server gibt nach der Registrierung direkt Tokens zurück
-  }, [login])
+  }, [applySession])
 
   const logout = useCallback(async () => {
     try {

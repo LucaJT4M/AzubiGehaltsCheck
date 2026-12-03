@@ -25,7 +25,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Nach dem Login zurück zur Seite, von der man kam (nutzen wir später für geschützte Seiten)
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/'
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/check'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
