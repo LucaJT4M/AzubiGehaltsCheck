@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { AccountPage } from './AccountPage'
+import { useAuth } from '../auth/UseAuth'
 
 // Häkchen-Symbol, wird mehrfach auf der Seite benutzt
 function CheckIcon() {
@@ -22,6 +22,7 @@ const exampleResults = [
 
 // Startseite: Foto im Hintergrund, links Text und Buttons, rechts Beispiel-Ergebnis
 export function StartPage() {
+  const {user, isLoading } = useAuth()
   return (
     <section className="hero">
       <div className="hero-inner">
@@ -37,11 +38,13 @@ export function StartPage() {
           
           <div className="button-group">
             <Link to="/check" className="button button-primary">Jetzt kostenlos prüfen</Link>
-            {/* Seite /login folgt später */}
-            if (user = currentUser) {
-            <Link to="/login" className="button button-outline">Zum Account</Link>  
-            }
-            <Link to="/login" className="button button-outline">Anmelden</Link>
+            
+            {/* Angemeldet → zum Konto, sonst → zur Anmeldung */}
+            {isLoading ? null : user ?(
+              <Link to="/konto" className="button button-outline">Mein Konto</Link>
+              ) : (
+                <Link to="/login" className="button button-outline">Anmelden</Link>
+            )}
           </div>
 
           <ul className="trust-list">

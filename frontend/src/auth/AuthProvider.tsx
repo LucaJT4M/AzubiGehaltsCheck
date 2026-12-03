@@ -40,14 +40,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Neues Access Token holen – gibt es zurück (oder null, wenn die Sitzung abgelaufen ist)
 const refresh = useCallback(async (): Promise<string | null> => {
-  const response = await fetch('/api/auth/refresh', { method: 'POST' })
-  if (!response.ok) {
+  try {
+    const response = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000), // nach 10 Sekunden abbrechen statt ewig warten
+    })
+    if (!response.ok) {
+      clearSession()
+      return null
+    }
+    const data: TokenResponse = await response.json()
+    applySession(data)
+    return data.accessToken
+  } catch {
+    // Server nicht erreichbar oder Zeitüberschreitung → als "nicht angemeldet" behandeln
     clearSession()
     return null
   }
-  const data: TokenResponse = await response.json()
-  applySession(data)
-  return data.accessToken
 }, [applySession, clearSession])
 
   // Beim Start einmal prüfen, ob noch eine Sitzung besteht (z. B. nach Neuladen der Seite)

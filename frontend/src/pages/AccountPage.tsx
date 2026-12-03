@@ -1,17 +1,28 @@
-import type { FormEvent, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/UseAuth'
+import {
+  emptyProfileForm,
+  formToProfile,
+  profileToForm,
+  validateProfile,
+  type ProfileErrors,
+  type ProfileForm,
+} from '../profile/profile'
 
+type Status = { type: 'success' | 'error'; text: string } | null
+
+// Vorläufig ohne Funktion (E-Mail und Passwort) – wird später an die API angebunden
 function preventSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  event.preventDefault()
 }
 
 type SettingsCardProps = {
-    id: string
-    title: string
-    description?: string
-    danger?: boolean
-    children: ReactNode
+  id: string
+  title: string
+  description?: string
+  danger?: boolean
+  children: ReactNode
 }
 
 // Einheitlicher Rahmen für jeden Bereich der Seite
@@ -30,12 +41,19 @@ function SettingsCard({ id, title, description, danger = false, children }: Sett
   )
 }
 
+type YesNoSelectProps = {
+  id: keyof ProfileForm
+  label: string
+  value: string
+  onChange: (event: ChangeEvent<HTMLSelectElement>) => void
+}
+
 // Ja / Nein / Keine Angabe – für alle freiwilligen Ja-Nein-Fragen
-function YesNoSelect({ id, label }: { id: string; label: string }) {
+function YesNoSelect({ id, label, value, onChange }: YesNoSelectProps) {
   return (
     <div className="form-field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} name={id} defaultValue="">
+      <select id={id} name={id} value={value} onChange={onChange}>
         <option value="">Keine Angabe</option>
         <option value="yes">Ja</option>
         <option value="no">Nein</option>
@@ -44,11 +62,148 @@ function YesNoSelect({ id, label }: { id: string; label: string }) {
   )
 }
 
+type NumberFieldProps = {
+  id: keyof ProfileForm
+  label: string
+  placeholder: string
+  inputMode: 'numeric' | 'decimal'
+  value: string
+  error?: string
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void
+}
+
+// Zahlenfeld mit Fehlermeldung direkt darunter
+function NumberField({ id, label, placeholder, inputMode, value, error, onChange }: NumberFieldProps) {
+  return (
+    <div className="form-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        name={id}
+        type="number"
+        inputMode={inputMode}
+        placeholder={placeholder}
+        autoComplete="off"
+        value={value}
+        onChange={onChange}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error && <span id={`${id}-error`} className="form-error">{error}</span>}
+    </div>
+  )
+}
+
 // Seite "Mein Konto": Profil, E-Mail, Passwort, Ergebnisse, Konto löschen
 export function AccountPage() {
-  const { user } = useAuth()
+  const { user, authFetch, logout } = useAuth()
+  const navigate = useNavigate()
   const email = user?.email ?? ''
   const initial = email.charAt(0).toUpperCase()
+
+  const [profileForm, setProfileForm] = useState<ProfileForm>(emptyProfileForm)
+  const [profileErrors, setProfileErrors] = useState<ProfileErrors>({})
+  const [isProfileLoading, setIsProfileLoading] = useState(true)
+  const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [profileStatus, setProfileStatus] = useState<Status>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  // Gespeichertes Profil beim Öffnen laden (404 = noch nichts gespeichert)
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadProfile() {
+      try {
+        const response = await authFetch('/api/profile')
+        if (response.ok && !cancelled) {
+          setProfileForm(profileToForm(await response.json()))
+        }
+      } catch {
+        if (!cancelled) {
+          setProfileStatus({ type: 'error', text: 'Deine Angaben konnten nicht geladen werden.' })
+        }
+      } finally {
+        if (!cancelled) setIsProfileLoading(false)
+      }
+    }
+
+    loadProfile()
+    return () => {
+      cancelled = true
+    }
+  }, [authFetch])
+
+  function handleProfileChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const { name, value } = event.target
+    setProfileForm((previous) => ({ ...previous, [name]: value }))
+    setProfileErrors((previous) => ({ ...previous, [name]: undefined }))
+    setProfileStatus(null)
+  }
+
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    // Zuerst ausgefüllte Felder prüfen
+    const foundErrors = validateProfile(profileForm)
+    setProfileErrors(foundErrors)
+    const firstInvalid = Object.keys(foundErrors)[0]
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus()
+      return
+    }
+
+    setIsSavingProfile(true)
+    setProfileStatus(null)
+    try {
+      const response = await authFetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formToProfile(profileForm)),
+      })
+      if (response.status === 400) {
+        setProfileStatus({ type: 'error', text: 'Bitte prüfe deine Eingaben.' })
+        return
+      }
+      if (!response.ok) throw new Error()
+      setProfileStatus({ type: 'success', text: 'Deine Angaben wurden gespeichert.' })
+    } catch {
+      setProfileStatus({ type: 'error', text: 'Speichern hat nicht geklappt. Bitte versuche es später erneut.' })
+    } finally {
+      setIsSavingProfile(false)
+    }
+  }
+
+  async function handleDeleteProfile() {
+    if (!window.confirm('Möchtest du alle gespeicherten Angaben löschen?')) return
+
+    setProfileStatus(null)
+    try {
+      const response = await authFetch('/api/profile', { method: 'DELETE' })
+      if (!response.ok) throw new Error()
+      setProfileForm(emptyProfileForm)
+      setProfileErrors({})
+      setProfileStatus({ type: 'success', text: 'Deine Angaben wurden gelöscht.' })
+    } catch {
+      setProfileStatus({ type: 'error', text: 'Löschen hat nicht geklappt. Bitte versuche es später erneut.' })
+    }
+  }
+
+  async function handleDeleteAccount() {
+    const confirmed = window.confirm(
+      'Willst du dein Konto wirklich löschen? Alle gespeicherten Angaben und Ergebnisse gehen verloren.',
+    )
+    if (!confirmed) return
+
+    setDeleteError(null)
+    try {
+      const response = await authFetch('/api/account', { method: 'DELETE' })
+      if (!response.ok) throw new Error()
+      await logout()
+      navigate('/', { replace: true })
+    } catch {
+      setDeleteError('Das Konto konnte nicht gelöscht werden. Bitte versuche es später erneut.')
+    }
+  }
 
   return (
     <div className="account-page">
@@ -65,46 +220,58 @@ export function AccountPage() {
         title="Meine Angaben"
         description="Alle Angaben sind freiwillig. Was du hier speicherst, tragen wir beim Anspruch-Check automatisch für dich ein."
       >
-        <form className="settings-form" onSubmit={preventSubmit} noValidate>
-          <div className="form-grid">
-            <div className="form-field">
-              <label htmlFor="yearBorn">Geburtsjahr</label>
-              <input id="yearBorn" name="yearBorn" type="number" inputMode="numeric"
-                placeholder="z. B. 2006" autoComplete="off" />
+        {isProfileLoading ? (
+          <p className="form-hint">Wird geladen…</p>
+        ) : (
+          <form className="settings-form" onSubmit={handleSaveProfile} noValidate>
+            <div className="form-grid">
+              <NumberField id="yearBorn" label="Geburtsjahr" placeholder="z. B. 2006" inputMode="numeric"
+                value={profileForm.yearBorn} error={profileErrors.yearBorn} onChange={handleProfileChange} />
+
+              <div className="form-field">
+                <label htmlFor="trainingType">Art der Ausbildung</label>
+                <select id="trainingType" name="trainingType"
+                  value={profileForm.trainingType} onChange={handleProfileChange}>
+                  <option value="">Keine Angabe</option>
+                  <option value="InCompany">Betrieblich / dual</option>
+                  <option value="SchoolBased">Schulisch</option>
+                </select>
+              </div>
+
+              <NumberField id="grossSalary" label="Bruttovergütung pro Monat (€)" placeholder="z. B. 950"
+                inputMode="decimal" value={profileForm.grossSalary} error={profileErrors.grossSalary}
+                onChange={handleProfileChange} />
+
+              <NumberField id="commuteKm" label="Arbeitsweg (km, einfach)" placeholder="z. B. 12"
+                inputMode="decimal" value={profileForm.commuteKm} error={profileErrors.commuteKm}
+                onChange={handleProfileChange} />
+
+              <YesNoSelect id="livesWithParents" label="Wohnst du bei deinen Eltern?"
+                value={profileForm.livesWithParents} onChange={handleProfileChange} />
+              <YesNoSelect id="isMarried" label="Bist du verheiratet?"
+                value={profileForm.isMarried} onChange={handleProfileChange} />
+              <YesNoSelect id="childrenInHousehold" label="Leben Kinder in deinem Haushalt?"
+                value={profileForm.childrenInHousehold} onChange={handleProfileChange} />
+              <YesNoSelect id="previousQualification" label="Hast du schon eine Ausbildung abgeschlossen?"
+                value={profileForm.previousQualification} onChange={handleProfileChange} />
             </div>
 
-            <div className="form-field">
-              <label htmlFor="trainingType">Art der Ausbildung</label>
-              <select id="trainingType" name="trainingType" defaultValue="">
-                <option value="">Keine Angabe</option>
-                <option value="InCompany">Betrieblich / dual</option>
-                <option value="SchoolBased">Schulisch</option>
-              </select>
+            {profileStatus && (
+              <p className={profileStatus.type === 'success' ? 'form-success' : 'check-error'} role="status">
+                {profileStatus.text}
+              </p>
+            )}
+
+            <div className="settings-actions">
+              <button type="button" className="button-outline-dark" onClick={handleDeleteProfile}>
+                Angaben löschen
+              </button>
+              <button type="submit" className="button-primary" disabled={isSavingProfile}>
+                {isSavingProfile ? 'Wird gespeichert…' : 'Angaben speichern'}
+              </button>
             </div>
-
-            <div className="form-field">
-              <label htmlFor="grossSalary">Bruttovergütung pro Monat (€)</label>
-              <input id="grossSalary" name="grossSalary" type="number" inputMode="decimal"
-                placeholder="z. B. 950" autoComplete="off" />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="commuteKm">Arbeitsweg (km, einfach)</label>
-              <input id="commuteKm" name="commuteKm" type="number" inputMode="decimal"
-                placeholder="z. B. 12" autoComplete="off" />
-            </div>
-
-            <YesNoSelect id="livesWithParents" label="Wohnst du bei deinen Eltern?" />
-            <YesNoSelect id="isMarried" label="Bist du verheiratet?" />
-            <YesNoSelect id="childrenInHousehold" label="Leben Kinder in deinem Haushalt?" />
-            <YesNoSelect id="previousQualification" label="Hast du schon eine Ausbildung abgeschlossen?" />
-          </div>
-
-          <div className="settings-actions">
-            <button type="button" className="button-outline-dark">Angaben löschen</button>
-            <button type="submit" className="button-primary">Angaben speichern</button>
-          </div>
-        </form>
+          </form>
+        )}
       </SettingsCard>
 
       <div className="settings-row">
@@ -161,8 +328,11 @@ export function AccountPage() {
         description="Dein Konto und alle gespeicherten Daten (Angaben und Ergebnisse) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden."
         danger
       >
+        {deleteError && <p className="check-error" role="alert">{deleteError}</p>}
         <div className="settings-actions settings-actions-start">
-          <button type="button" className="button-danger">Konto endgültig löschen</button>
+          <button type="button" className="button-danger" onClick={handleDeleteAccount}>
+            Konto endgültig löschen
+          </button>
         </div>
       </SettingsCard>
     </div>

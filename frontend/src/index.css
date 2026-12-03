@@ -889,3 +889,30 @@ main {
 .empty-state .button-primary {
   margin-top: 12px;
 }
+
+/* Erfolgsmeldung */
+.form-success {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--color-mint);
+  color: var(--color-primary-hover);
+  font-weight: 600;
+}
+
+.settings-card .check-error {
+  margin: 0;
+}
+
+/* Fehler direkt am Feld */
+.form-error {
+  font-size: 14px;
+  font-weight: 600;
+  color: #B91C1C;
+}
+
+.form-field input[aria-invalid='true'],
+.form-field select[aria-invalid='true'] {
+  border-color: #B91C1C;
+  background: #FEF2F2;
+}
