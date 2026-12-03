@@ -10,6 +10,9 @@ namespace AzubiGehaltsCheck.Domain.Entities
         public TrainingType TrainingType { get; set; }
         public decimal GrossSalary { get; set; }
         public bool LivesWithParents { get; set; }
-        public int CommuteKm { get; set; }
+        public decimal CommuteKm { get; set; }
+        public bool PreviousQualification { get; set; }
+        public bool IsMarried { get; set; }
+        public bool ChildrenInHousehold { get; set; }
     }
 }

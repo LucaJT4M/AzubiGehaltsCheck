@@ -46,7 +46,7 @@ namespace AzubiGehaltsCheck.Infrastructure.Data
                     .HasDatabaseName("IX_Profiles_UserId");
 
                 entity.Property(e => e.GrossSalary).HasPrecision(10, 2);
-                // CommuteKm is an int on Profile, so no precision here.
+                entity.Property(e => e.CommuteKm).HasPrecision(7, 2);
 
                 entity.HasOne<ApplicationUser>()
                     .WithOne()
