@@ -35,11 +35,28 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 profile.PreviousQualification, profile.IsMarried, profile.ChildrenInHousehold));
         }
 
+        /// Löscht die gespeicherten Angaben des Nutzers (das Konto bleibt bestehen)
+        [HttpDelete]
+        public async Task<IActionResult> DeleteProfile(CancellationToken ct)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (userId is null) return Unauthorized();
+
+            await _dbContext.Profiles.Where(p => p.UserId == userId).ExecuteDeleteAsync(ct);
+            return NoContent();
+        }
+
         [HttpPut]
         public async Task<IActionResult> UpdateProfile(UpdateProfileRequest updateRequest, CancellationToken ct)
         {
             var userId = _userManager.GetUserId(User);
             if (userId is null) return Unauthorized();
+            // Alle Felder leer → Profil nicht leer speichern, sondern löschen
+            if (updateRequest.IsEmpty)
+            {
+                await _dbContext.Profiles.Where(p => p.UserId == userId).ExecuteDeleteAsync(ct);
+                return NoContent();
+            }
 
             var profile = await _dbContext.Profiles
                 .SingleOrDefaultAsync(p => p.UserId == userId, ct);

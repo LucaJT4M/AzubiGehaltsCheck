@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { AccountPage } from './AccountPage'
 
 // Häkchen-Symbol, wird mehrfach auf der Seite benutzt
 function CheckIcon() {
@@ -33,10 +34,13 @@ export function StartPage() {
             Beantworte fünf kurze Fragen und sieh sofort, welche Zuschüsse du in
             deiner Ausbildung bekommen könntest – mit Link zum Antrag.
           </p>
-
+          
           <div className="button-group">
             <Link to="/check" className="button button-primary">Jetzt kostenlos prüfen</Link>
             {/* Seite /login folgt später */}
+            if (user = currentUser) {
+            <Link to="/login" className="button button-outline">Zum Account</Link>  
+            }
             <Link to="/login" className="button button-outline">Anmelden</Link>
           </div>
 
