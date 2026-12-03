@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AzubiGehaltsCheck.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261203124459_MakeProfileFieldsOptional")]
+    [Migration("20261203130429_MakeProfileFieldsOptional")]
     partial class MakeProfileFieldsOptional
     {
         /// <inheritdoc />
@@ -106,27 +106,27 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("ChildrenInHousehold")
+                    b.Property<bool?>("ChildrenInHousehold")
                         .HasColumnType("boolean");
 
-                    b.Property<decimal>("CommuteKm")
+                    b.Property<decimal?>("CommuteKm")
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
 
-                    b.Property<decimal>("GrossSalary")
+                    b.Property<decimal?>("GrossSalary")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<bool>("IsMarried")
+                    b.Property<bool?>("IsMarried")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("LivesWithParents")
+                    b.Property<bool?>("LivesWithParents")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("PreviousQualification")
+                    b.Property<bool?>("PreviousQualification")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("TrainingType")
+                    b.Property<int?>("TrainingType")
                         .HasColumnType("integer");
 
                     b.Property<string>("UserId")
@@ -134,7 +134,7 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("character varying(450)");
 
-                    b.Property<int>("YearBorn")
+                    b.Property<int?>("YearBorn")
                         .HasColumnType("integer");
 
                     b.HasKey("Id")

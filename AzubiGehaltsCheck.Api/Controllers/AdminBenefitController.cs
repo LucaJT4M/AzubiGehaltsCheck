@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace AzubiGehaltsCheck.Api.Controllers
 {
@@ -19,6 +20,22 @@ namespace AzubiGehaltsCheck.Api.Controllers
         private readonly UserManager<ApplicationUser> _userManager = userManager;
         private readonly IMapper _mapper = mapper;
 
+        [HttpGet]
+        public async Task<ActionResult<List<BenefitMatchDto>>> GetAllBenefits(CancellationToken ct)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var benefits = await _dbContext.Benefits.AsNoTracking().ToListAsync(ct);
+
+            var returnList = _mapper.Map<List<BenefitMatchDto>>(benefits);
+
+            return Ok(returnList);
+        } 
+
         [HttpPost]
         public async Task<IActionResult> CreateBenefit(BenefitPostDTO benefit, CancellationToken ct)
         {
@@ -28,10 +45,10 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var newBenefit = new Benefit();
-            _mapper.Map(benefit, newBenefit);
+            Benefit newBenefit = _mapper.Map<Benefit>(benefit);
             
-            _ = await _dbContext.Benefits.AddAsync(newBenefit, ct);
+            _dbContext.Benefits.Add(newBenefit);
+            await _dbContext.SaveChangesAsync(ct);
 
             return NoContent();
         }
@@ -45,7 +62,9 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var benefit = await _dbContext.Benefits.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, ct);
+            // tracked on purpose: the mapper writes into this instance and
+            // SaveChangesAsync has to see a modified entity.
+            var benefit = await _dbContext.Benefits.FirstOrDefaultAsync(b => b.Id == id, ct);
 
             if (benefit is null)
             {
@@ -68,14 +87,15 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var benefit = await _dbContext.Benefits.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, ct);
+            var benefit = await _dbContext.Benefits.FirstOrDefaultAsync(b => b.Id == id, ct);
 
             if (benefit is null)
             {
                 return NotFound();
             }
 
-            _ = _dbContext.Benefits.Remove(benefit);
+            _dbContext.Benefits.Remove(benefit);
+            await _dbContext.SaveChangesAsync(ct);
             
             return NoContent();
         }
