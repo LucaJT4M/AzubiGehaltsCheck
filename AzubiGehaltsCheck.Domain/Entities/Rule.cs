@@ -13,7 +13,7 @@ public class Rule
     public RuleField Field { get; set; }
     public RuleOperator Operator { get; set; }
     /// <summary>Vergleichswert als Text, z. B. "25", "true" oder "InCompany".</summary>
-    public required string Value { get; set; }
+    public string Value { get; set; } = string.Empty;
 }
 
 /// <summary>Felder aus dem Fragebogen, auf die sich eine Regel beziehen kann.</summary>

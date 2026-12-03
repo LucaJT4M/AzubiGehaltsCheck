@@ -1,0 +1,82 @@
+using System.Data;
+using AutoMapper;
+using AzubiGehaltsCheck.Api.DTOs;
+using AzubiGehaltsCheck.Infrastructure.Data;
+using AzubiGehaltsCheck.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace AzubiGehaltsCheck.Api.Controllers
+{
+    [ApiController]
+    [Authorize(Roles = "Admin")]
+    [Route("api/admin/[controller]")]
+    public class AdminRulesController(ApplicationDbContext dbContext, UserManager<ApplicationUser> userManager, IMapper mapper) : ControllerBase
+    {
+        private readonly ApplicationDbContext _dbContext = dbContext;
+        private readonly UserManager<ApplicationUser> _userManager = userManager;
+        private readonly IMapper _mapper = mapper;
+        
+        [HttpPost("{benefitid}")]
+        public async Task<IActionResult> AddRule(int benefitid, RulePostDTO rulePostDTO, CancellationToken ct)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var newRule = new Domain.Entities.Rule();
+            _mapper.Map(rulePostDTO, newRule);
+            newRule.BenefitId = benefitid;
+
+            _ = await _dbContext.AddAsync(newRule, ct);
+
+            return NoContent();
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateRule(int id, RuleUpdateDTO updateDTO, CancellationToken ct)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var rule = await _dbContext.Rules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+
+            if (rule is null)
+            {
+                return NotFound();
+            }
+
+            _mapper.Map(updateDTO, rule);
+
+            await _dbContext.SaveChangesAsync(ct);
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteRule(int id, CancellationToken ct)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            var rule = await _dbContext.Rules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+            if (rule == null) {
+                return NotFound("Rule wasn't found");
+            }
+
+            _ = _dbContext.Rules.Remove(rule);
+            
+            return NoContent();
+        }
+    }
+}
