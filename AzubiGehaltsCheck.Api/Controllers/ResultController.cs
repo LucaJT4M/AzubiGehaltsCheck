@@ -54,6 +54,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
             try
             {
                 await _dbContext.Results.AddAsync(newResult);
+                await _dbContext.SaveChangesAsync(ct);
                 return Ok("Successfully created Result");
             }
             catch (System.Exception err)
@@ -70,8 +71,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var result = _dbContext.Results
-                .AsNoTracking()
+            var result = await _dbContext.Results
                 .Where(r => r.Id == id && r.UserId == userId)
                 .FirstOrDefaultAsync(ct);
 
@@ -81,6 +81,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
             }
 
             _dbContext.Remove(result);
+            await _dbContext.SaveChangesAsync(ct);
 
             return Ok("Deleted Result successfully");
         }

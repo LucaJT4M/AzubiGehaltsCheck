@@ -19,8 +19,6 @@ namespace AzubiGehaltsCheck.Api.Controllers
         /// <summary>
         /// Endpunkt, welcher der User selbst triggern kann um seinen Account mit allen Daten zu löschen. Anschließend wird ein Audit erstellt.
         /// </summary>
-        /// <param name="ct"></param>
-        /// <returns></returns>
         [HttpDelete]
         public async Task<IActionResult> DeleteOwnAccount(CancellationToken ct)
         {

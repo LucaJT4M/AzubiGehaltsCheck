@@ -32,7 +32,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
             _mapper.Map(rulePostDTO, newRule);
             newRule.BenefitId = benefitid;
 
-            _ = await _dbContext.AddAsync(newRule, ct);
+            _dbContext.Rules.Add(newRule);
+            await _dbContext.SaveChangesAsync(ct);
 
             return NoContent();
         }
@@ -46,7 +47,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var rule = await _dbContext.Rules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+            var rule = await _dbContext.Rules.FirstOrDefaultAsync(r => r.Id == id, ct);
 
             if (rule is null)
             {
@@ -69,12 +70,13 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var rule = await _dbContext.Rules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+            var rule = await _dbContext.Rules.FirstOrDefaultAsync(r => r.Id == id, ct);
             if (rule == null) {
                 return NotFound("Rule wasn't found");
             }
 
-            _ = _dbContext.Rules.Remove(rule);
+            _dbContext.Rules.Remove(rule);
+            await _dbContext.SaveChangesAsync(ct);
             
             return NoContent();
         }
