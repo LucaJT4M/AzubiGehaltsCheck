@@ -28,7 +28,7 @@ export function Layout() {
             <span className="nav-divider" aria-hidden="true" />
             {isLoading ? null : user ? (
               <>
-                <span className="nav-user">{user.email}</span>
+                <NavLink to="/konto" className="nav-link">Mein Konto</NavLink>
                 <button type="button" className="logout-button" onClick={handleLogout}>
                   Abmelden
                 </button>

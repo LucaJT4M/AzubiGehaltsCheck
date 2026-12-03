@@ -38,15 +38,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setExpiresAt(null)
   }, [])
 
-  // Neues Access Token holen – das Refresh-Token-Cookie schickt der Browser automatisch mit
-  const refresh = useCallback(async () => {
-    const response = await fetch('/api/auth/refresh', { method: 'POST' })
-    if (!response.ok) {
-      clearSession()
-      return
-    }
-    applySession(await response.json())
-  }, [applySession, clearSession])
+  // Neues Access Token holen – gibt es zurück (oder null, wenn die Sitzung abgelaufen ist)
+const refresh = useCallback(async (): Promise<string | null> => {
+  const response = await fetch('/api/auth/refresh', { method: 'POST' })
+  if (!response.ok) {
+    clearSession()
+    return null
+  }
+  const data: TokenResponse = await response.json()
+  applySession(data)
+  return data.accessToken
+}, [applySession, clearSession])
 
   // Beim Start einmal prüfen, ob noch eine Sitzung besteht (z. B. nach Neuladen der Seite)
   useEffect(() => {
@@ -98,10 +100,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [accessToken, clearSession])
 
+  // fetch mit Access Token; bei 401 einmal Token erneuern und Anfrage wiederholen
+const authFetch = useCallback(async (url: string, init: RequestInit = {}) => {
+  const send = (token: string | null) =>
+    fetch(url, {
+      ...init,
+      headers: {
+        ...init.headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+
+  let response = await send(accessToken)
+    if (response.status === 401) {
+      const newToken = await refresh()
+      if (newToken) {
+        response = await send(newToken)
+      }
+    }
+   return response
+  }, [accessToken, refresh])
+
   const value = useMemo(
-    () => ({ user, accessToken, isLoading, login, register, logout }),
-    [user, accessToken, isLoading, login, register, logout],
-  )
+  () => ({ user, accessToken, isLoading, login, register, logout, authFetch }),
+  [user, accessToken, isLoading, login, register, logout, authFetch],
+)
 
   return <AuthContext value={value}>{children}</AuthContext>
 }
