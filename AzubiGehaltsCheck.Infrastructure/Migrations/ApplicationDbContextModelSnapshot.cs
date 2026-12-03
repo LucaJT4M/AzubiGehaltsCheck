@@ -103,14 +103,24 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CommuteKm")
-                        .HasColumnType("integer");
+                    b.Property<bool>("ChildrenInHousehold")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("CommuteKm")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
 
                     b.Property<decimal>("GrossSalary")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<bool>("IsMarried")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("LivesWithParents")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("PreviousQualification")
                         .HasColumnType("boolean");
 
                     b.Property<int>("TrainingType")
