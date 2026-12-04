@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AuthError } from '../auth/AuthContext'
 import { useAuth } from '../auth/UseAuth'
+import { AuthShell } from '../components/AuthShell'
+import { AlertIcon, CheckIcon } from '../components/Icons'
+import { PasswordInput } from '../components/PasswordInput'
 
 // Passwortregeln wie im Backend (DTO + ASP.NET Identity)
 const passwordRules = [
@@ -11,6 +14,8 @@ const passwordRules = [
   { label: 'eine Ziffer', test: (value: string) => /\d/.test(value) },
   { label: 'ein Sonderzeichen (z. B. ! ? #)', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
 ]
+
+const strengthLabels = ['Noch leer', 'Sehr schwach', 'Schwach', 'Mittel', 'Fast geschafft', 'Stark']
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -37,6 +42,12 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const metRules = passwordRules.filter((rule) => rule.test(password)).length
+  const strength = password === '' ? 0 : metRules
+  // Erst meckern, wenn die Wiederholung mindestens so lang ist wie das Passwort
+  const repeatMismatch =
+    passwordRepeat.length > 0 && passwordRepeat.length >= password.length && password !== passwordRepeat
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -45,7 +56,7 @@ export function RegisterPage() {
       setError('Bitte gib eine gültige E-Mail-Adresse ein.')
       return
     }
-    if (!passwordRules.every((rule) => rule.test(password))) {
+    if (metRules < passwordRules.length) {
       setError('Das Passwort erfüllt noch nicht alle Anforderungen.')
       return
     }
@@ -71,83 +82,104 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="auth-page">
-      <div className="auth-card">
-        <h1>Konto erstellen</h1>
-        <p className="auth-intro">
-          Mit einem Konto kannst du Ergebnisse speichern. Wir speichern nur deine E-Mail-Adresse – keinen Namen.
+    <AuthShell
+      title="Konto erstellen"
+      intro="Wir speichern nur deine E-Mail-Adresse – keinen Namen."
+    >
+      {error && (
+        <p className="alert alert-error" role="alert">
+          <AlertIcon size={20} />
+          {error}
         </p>
+      )}
 
-        {error && <p className="check-error" role="alert">{error}</p>}
+      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        <div className="form-field">
+          <label htmlFor="email">E-Mail-Adresse</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
 
-        <form className="check-form" onSubmit={handleSubmit} noValidate>
-          <div className="form-field">
-            <label htmlFor="email">E-Mail-Adresse</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              spellCheck={false}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
+        <div className="form-field">
+          <label htmlFor="password">Passwort</label>
+          <PasswordInput
+            id="password"
+            name="password"
+            autoComplete="new-password"
+            aria-describedby="password-strength password-rules"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+
+          {/* Stärke-Balken: ein Segment pro erfüllter Regel */}
+          <div className="strength" data-strength={strength} id="password-strength">
+            <div className="strength-bar" aria-hidden="true">
+              {passwordRules.map((rule, index) => (
+                <span key={rule.label} className={index < strength ? 'is-on' : undefined} />
+              ))}
+            </div>
+            <span className="strength-label">{strengthLabels[strength]}</span>
           </div>
 
-          <div className="form-field">
-            <label htmlFor="password">Passwort</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              aria-describedby="password-rules"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <ul id="password-rules" className="password-rules">
-              {passwordRules.map((rule) => {
-                const isMet = rule.test(password)
-                return (
-                  <li key={rule.label} className={isMet ? 'rule-met' : undefined}>
-                    <span aria-hidden="true">{isMet ? '✓' : '○'}</span> {rule.label}
-                    <span className="sr-only">{isMet ? ' (erfüllt)' : ' (noch nicht erfüllt)'}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+          <ul id="password-rules" className="password-rules">
+            {passwordRules.map((rule) => {
+              const isMet = rule.test(password)
+              return (
+                <li key={rule.label} className={isMet ? 'rule-met' : undefined}>
+                  <span className="rule-dot" aria-hidden="true">
+                    {isMet && <CheckIcon size={12} />}
+                  </span>
+                  {rule.label}
+                  <span className="sr-only">{isMet ? ' (erfüllt)' : ' (noch nicht erfüllt)'}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
 
-          <div className="form-field">
-            <label htmlFor="passwordRepeat">Passwort wiederholen</label>
-            <input
-              id="passwordRepeat"
-              name="passwordRepeat"
-              type="password"
-              autoComplete="new-password"
-              value={passwordRepeat}
-              onChange={(event) => setPasswordRepeat(event.target.value)}
-            />
-          </div>
+        <div className="form-field">
+          <label htmlFor="passwordRepeat">Passwort wiederholen</label>
+          <PasswordInput
+            id="passwordRepeat"
+            name="passwordRepeat"
+            autoComplete="new-password"
+            aria-invalid={repeatMismatch ? true : undefined}
+            aria-describedby={repeatMismatch ? 'passwordRepeat-error' : undefined}
+            value={passwordRepeat}
+            onChange={(event) => setPasswordRepeat(event.target.value)}
+          />
+          {repeatMismatch && (
+            <span id="passwordRepeat-error" className="form-error">
+              Die Passwörter stimmen noch nicht überein.
+            </span>
+          )}
+        </div>
 
-          <label className="checkbox-option">
-            <input
-              type="checkbox"
-              checked={acceptedPrivacy}
-              onChange={(event) => setAcceptedPrivacy(event.target.checked)}
-            />
-            Ich habe die Datenschutzhinweise gelesen.
-          </label>
+        <label className="checkbox-option">
+          <input
+            type="checkbox"
+            checked={acceptedPrivacy}
+            onChange={(event) => setAcceptedPrivacy(event.target.checked)}
+          />
+          <span>Ich habe die Datenschutzhinweise gelesen.</span>
+        </label>
 
-          <button type="submit" className="button-primary" disabled={isSubmitting}>
-            {isSubmitting ? 'Konto wird erstellt…' : 'Konto erstellen'}
-          </button>
-        </form>
+        <button type="submit" className="btn btn-primary btn-block" disabled={isSubmitting}>
+          {isSubmitting && <span className="spinner" aria-hidden="true" />}
+          {isSubmitting ? 'Konto wird erstellt…' : 'Konto erstellen'}
+        </button>
+      </form>
 
-        <p className="auth-switch">
-          Schon registriert? <Link to="/login">Zur Anmeldung</Link>
-        </p>
-      </div>
-    </section>
+      <p className="auth-switch">
+        Schon registriert? <Link to="/login">Zur Anmeldung</Link>
+      </p>
+    </AuthShell>
   )
 }

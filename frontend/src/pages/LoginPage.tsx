@@ -2,13 +2,16 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthError } from '../auth/AuthContext'
 import { useAuth } from '../auth/UseAuth'
+import { AuthShell } from '../components/AuthShell'
+import { AlertIcon } from '../components/Icons'
+import { PasswordInput } from '../components/PasswordInput'
 
 // Statuscode vom Server → verständliche deutsche Meldung
 function getLoginErrorMessage(error: unknown): string {
   if (error instanceof AuthError) {
     if (error.status === 401) return 'E-Mail oder Passwort ist falsch.'
     if (error.status === 423) {
-      return 'Zu viele Fehlversuche. Dein Konto ist vorübergehend gesperrt – bitte versuche es in einigen Minuten erneut.'
+      return 'Zu viele Fehlversuche. Dein Konto ist vorübergehend gesperrt – versuche es in einigen Minuten erneut.'
     }
   }
   return 'Die Anmeldung hat nicht geklappt. Bitte versuche es später noch einmal.'
@@ -24,7 +27,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Nach dem Login zurück zur Seite, von der man kam (nutzen wir später für geschützte Seiten)
+  // Nach dem Login zurück zur Seite, von der man kam
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/check'
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -47,48 +50,48 @@ export function LoginPage() {
   }
 
   return (
-    <section className="auth-page">
-      <div className="auth-card">
-        <h1>Anmelden</h1>
-        <p className="auth-intro">Melde dich an, um deine Ergebnisse zu speichern.</p>
-
-        {error && <p className="check-error" role="alert">{error}</p>}
-
-        <form className="check-form" onSubmit={handleSubmit} noValidate>
-          <div className="form-field">
-            <label htmlFor="email">E-Mail-Adresse</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              spellCheck={false}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
-
-          <div className="form-field">
-            <label htmlFor="password">Passwort</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="button-primary" disabled={isSubmitting}>
-            {isSubmitting ? 'Wird angemeldet…' : 'Anmelden'}
-          </button>
-        </form>
-
-        <p className="auth-switch">
-          Noch kein Konto? <Link to="/register">Jetzt registrieren</Link>
+    <AuthShell title="Anmelden" intro="Schön, dass du wieder da bist.">
+      {error && (
+        <p className="alert alert-error" role="alert">
+          <AlertIcon size={20} />
+          {error}
         </p>
-      </div>
-    </section>
+      )}
+
+      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        <div className="form-field">
+          <label htmlFor="email">E-Mail-Adresse</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="password">Passwort</label>
+          <PasswordInput
+            id="password"
+            name="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+
+        <button type="submit" className="btn btn-primary btn-block" disabled={isSubmitting}>
+          {isSubmitting && <span className="spinner" aria-hidden="true" />}
+          {isSubmitting ? 'Wird angemeldet…' : 'Anmelden'}
+        </button>
+      </form>
+
+      <p className="auth-switch">
+        Noch kein Konto? <Link to="/register">Jetzt registrieren</Link>
+      </p>
+    </AuthShell>
   )
 }

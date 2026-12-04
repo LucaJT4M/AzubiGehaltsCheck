@@ -1,6 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/UseAuth'
+import { AlertIcon, CheckIcon, DocumentIcon } from '../components/Icons'
+import { PasswordInput } from '../components/PasswordInput'
 import {
   emptyProfileForm,
   formToProfile,
@@ -11,6 +13,14 @@ import {
 } from '../profile/profile'
 
 type Status = { type: 'success' | 'error'; text: string } | null
+
+const sections = [
+  { id: 'profile', label: 'Meine Angaben' },
+  { id: 'email', label: 'E-Mail-Adresse' },
+  { id: 'password', label: 'Passwort' },
+  { id: 'results', label: 'Ergebnisse' },
+  { id: 'delete', label: 'Konto löschen' },
+]
 
 // Vorläufig ohne Funktion (E-Mail und Passwort) – wird später an die API angebunden
 function preventSubmit(event: FormEvent<HTMLFormElement>) {
@@ -29,6 +39,7 @@ type SettingsCardProps = {
 function SettingsCard({ id, title, description, danger = false, children }: SettingsCardProps) {
   return (
     <section
+      id={id}
       className={danger ? 'settings-card settings-card-danger' : 'settings-card'}
       aria-labelledby={`${id}-title`}
     >
@@ -41,56 +52,85 @@ function SettingsCard({ id, title, description, danger = false, children }: Sett
   )
 }
 
-type YesNoSelectProps = {
-  id: keyof ProfileForm
+type SegmentedProps = {
+  name: keyof ProfileForm
   label: string
   value: string
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void
+  options: { value: string; label: string }[]
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void
 }
 
-// Ja / Nein / Keine Angabe – für alle freiwilligen Ja-Nein-Fragen
-function YesNoSelect({ id, label, value, onChange }: YesNoSelectProps) {
+// Auswahl als Segment-Schalter; "Keine Angabe" ist immer die erste Option
+function Segmented({ name, label, value, options, onChange }: SegmentedProps) {
+  const allOptions = [{ value: '', label: 'Keine Angabe' }, ...options]
   return (
-    <div className="form-field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} name={id} value={value} onChange={onChange}>
-        <option value="">Keine Angabe</option>
-        <option value="yes">Ja</option>
-        <option value="no">Nein</option>
-      </select>
-    </div>
+    <fieldset className="form-field segmented-field">
+      <legend>{label}</legend>
+      <div className="segmented">
+        {allOptions.map((option) => (
+          <label key={option.value} className={value === option.value ? 'segment is-active' : 'segment'}>
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={onChange}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
+
+const yesNo = [
+  { value: 'yes', label: 'Ja' },
+  { value: 'no', label: 'Nein' },
+]
 
 type NumberFieldProps = {
   id: keyof ProfileForm
   label: string
   placeholder: string
+  unit?: string
   inputMode: 'numeric' | 'decimal'
   value: string
   error?: string
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
 }
 
-// Zahlenfeld mit Fehlermeldung direkt darunter
-function NumberField({ id, label, placeholder, inputMode, value, error, onChange }: NumberFieldProps) {
+// Zahlenfeld mit optionaler Einheit und Fehlermeldung direkt darunter
+function NumberField({ id, label, placeholder, unit, inputMode, value, error, onChange }: NumberFieldProps) {
   return (
     <div className="form-field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={id}
-        type="number"
-        inputMode={inputMode}
-        placeholder={placeholder}
-        autoComplete="off"
-        value={value}
-        onChange={onChange}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
+      <div className={unit ? 'input-unit' : undefined} data-unit={unit}>
+        <input
+          id={id}
+          name={id}
+          type="number"
+          inputMode={inputMode}
+          placeholder={placeholder}
+          autoComplete="off"
+          value={value}
+          onChange={onChange}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+      </div>
       {error && <span id={`${id}-error`} className="form-error">{error}</span>}
     </div>
+  )
+}
+
+function StatusMessage({ status }: { status: Status }) {
+  if (!status) return null
+  return (
+    <p className={status.type === 'success' ? 'alert alert-success' : 'alert alert-error'} role="status">
+      {status.type === 'success' ? <CheckIcon size={18} /> : <AlertIcon size={18} />}
+      {status.text}
+    </p>
   )
 }
 
@@ -165,7 +205,7 @@ export function AccountPage() {
         return
       }
       if (!response.ok) throw new Error()
-      setProfileStatus({ type: 'success', text: 'Deine Angaben wurden gespeichert.' })
+      setProfileStatus({ type: 'success', text: 'Gespeichert. Der Anspruch-Check füllt sich jetzt mit diesen Angaben aus.' })
     } catch {
       setProfileStatus({ type: 'error', text: 'Speichern hat nicht geklappt. Bitte versuche es später erneut.' })
     } finally {
@@ -206,7 +246,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="account-page">
+    <div className="account-page container">
       <header className="account-header">
         <span className="account-avatar" aria-hidden="true">{initial}</span>
         <div>
@@ -215,126 +255,139 @@ export function AccountPage() {
         </div>
       </header>
 
-      <SettingsCard
-        id="profile"
-        title="Meine Angaben"
-        description="Alle Angaben sind freiwillig. Was du hier speicherst, tragen wir beim Anspruch-Check automatisch für dich ein."
-      >
-        {isProfileLoading ? (
-          <p className="form-hint">Wird geladen…</p>
-        ) : (
-          <form className="settings-form" onSubmit={handleSaveProfile} noValidate>
-            <div className="form-grid">
-              <NumberField id="yearBorn" label="Geburtsjahr" placeholder="z. B. 2006" inputMode="numeric"
-                value={profileForm.yearBorn} error={profileErrors.yearBorn} onChange={handleProfileChange} />
+      <div className="account-layout">
+        <nav className="account-nav" aria-label="Bereiche im Konto">
+          {sections.map((section) => (
+            <a key={section.id} href={`#${section.id}`}>{section.label}</a>
+          ))}
+        </nav>
 
-              <div className="form-field">
-                <label htmlFor="trainingType">Art der Ausbildung</label>
-                <select id="trainingType" name="trainingType"
-                  value={profileForm.trainingType} onChange={handleProfileChange}>
-                  <option value="">Keine Angabe</option>
-                  <option value="InCompany">Betrieblich / dual</option>
-                  <option value="SchoolBased">Schulisch</option>
-                </select>
+        <div className="account-content">
+          <SettingsCard
+            id="profile"
+            title="Meine Angaben"
+            description="Alles freiwillig. Was du hier speicherst, trägt der Anspruch-Check automatisch für dich ein."
+          >
+            {isProfileLoading ? (
+              <div className="skeleton-grid" aria-label="Angaben werden geladen">
+                {Array.from({ length: 4 }, (_, index) => <span key={index} className="skeleton" />)}
               </div>
+            ) : (
+              <form className="form-stack" onSubmit={handleSaveProfile} noValidate>
+                <div className="form-grid">
+                  <NumberField id="yearBorn" label="Geburtsjahr" placeholder="z. B. 2006" inputMode="numeric"
+                    value={profileForm.yearBorn} error={profileErrors.yearBorn} onChange={handleProfileChange} />
+                  <NumberField id="grossSalary" label="Vergütung pro Monat (brutto)" placeholder="z. B. 950"
+                    unit="€" inputMode="decimal" value={profileForm.grossSalary} error={profileErrors.grossSalary}
+                    onChange={handleProfileChange} />
+                  <NumberField id="commuteKm" label="Arbeitsweg (einfache Strecke)" placeholder="z. B. 12"
+                    unit="km" inputMode="decimal" value={profileForm.commuteKm} error={profileErrors.commuteKm}
+                    onChange={handleProfileChange} />
+                </div>
 
-              <NumberField id="grossSalary" label="Bruttovergütung pro Monat (€)" placeholder="z. B. 950"
-                inputMode="decimal" value={profileForm.grossSalary} error={profileErrors.grossSalary}
-                onChange={handleProfileChange} />
+                <Segmented name="trainingType" label="Art der Ausbildung" value={profileForm.trainingType}
+                  options={[{ value: 'InCompany', label: 'Betrieblich / dual' }, { value: 'SchoolBased', label: 'Schulisch' }]}
+                  onChange={handleProfileChange} />
+                <Segmented name="livesWithParents" label="Wohnst du bei deinen Eltern?"
+                  value={profileForm.livesWithParents} options={yesNo} onChange={handleProfileChange} />
+                <Segmented name="isMarried" label="Bist du verheiratet?"
+                  value={profileForm.isMarried} options={yesNo} onChange={handleProfileChange} />
+                <Segmented name="childrenInHousehold" label="Leben Kinder in deinem Haushalt?"
+                  value={profileForm.childrenInHousehold} options={yesNo} onChange={handleProfileChange} />
+                <Segmented name="previousQualification" label="Hast du schon eine Ausbildung abgeschlossen?"
+                  value={profileForm.previousQualification} options={yesNo} onChange={handleProfileChange} />
 
-              <NumberField id="commuteKm" label="Arbeitsweg (km, einfach)" placeholder="z. B. 12"
-                inputMode="decimal" value={profileForm.commuteKm} error={profileErrors.commuteKm}
-                onChange={handleProfileChange} />
+                <StatusMessage status={profileStatus} />
 
-              <YesNoSelect id="livesWithParents" label="Wohnst du bei deinen Eltern?"
-                value={profileForm.livesWithParents} onChange={handleProfileChange} />
-              <YesNoSelect id="isMarried" label="Bist du verheiratet?"
-                value={profileForm.isMarried} onChange={handleProfileChange} />
-              <YesNoSelect id="childrenInHousehold" label="Leben Kinder in deinem Haushalt?"
-                value={profileForm.childrenInHousehold} onChange={handleProfileChange} />
-              <YesNoSelect id="previousQualification" label="Hast du schon eine Ausbildung abgeschlossen?"
-                value={profileForm.previousQualification} onChange={handleProfileChange} />
+                <div className="settings-actions">
+                  <button type="button" className="btn btn-quiet" onClick={handleDeleteProfile}>
+                    Angaben löschen
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={isSavingProfile}>
+                    {isSavingProfile && <span className="spinner" aria-hidden="true" />}
+                    {isSavingProfile ? 'Wird gespeichert…' : 'Angaben speichern'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </SettingsCard>
+
+          <SettingsCard id="email" title="E-Mail-Adresse ändern">
+            <form className="form-stack" onSubmit={preventSubmit} noValidate>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="newEmail">Neue E-Mail-Adresse</label>
+                  <input id="newEmail" name="newEmail" type="email" autoComplete="email" spellCheck={false} />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="emailPassword">Aktuelles Passwort</label>
+                  <PasswordInput id="emailPassword" name="currentPassword" autoComplete="current-password" />
+                </div>
+              </div>
+              <span className="form-hint">Zur Sicherheit bestätigst du die Änderung mit deinem Passwort.</span>
+              <div className="settings-actions">
+                <button type="submit" className="btn btn-primary">E-Mail ändern</button>
+              </div>
+            </form>
+          </SettingsCard>
+
+          <SettingsCard id="password" title="Passwort ändern">
+            <form className="form-stack" onSubmit={preventSubmit} noValidate>
+              {/* Für Passwort-Manager: zu welchem Konto das neue Passwort gehört */}
+              <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+              <div className="form-field">
+                <label htmlFor="currentPassword">Aktuelles Passwort</label>
+                <PasswordInput id="currentPassword" name="currentPassword" autoComplete="current-password" />
+              </div>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="newPassword">Neues Passwort</label>
+                  <PasswordInput id="newPassword" name="newPassword" autoComplete="new-password"
+                    aria-describedby="newPassword-hint" />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="newPasswordRepeat">Neues Passwort wiederholen</label>
+                  <PasswordInput id="newPasswordRepeat" name="newPasswordRepeat" autoComplete="new-password" />
+                </div>
+              </div>
+              <span id="newPassword-hint" className="form-hint">
+                Mindestens 10 Zeichen mit Groß- und Kleinbuchstaben, Ziffer und Sonderzeichen.
+              </span>
+              <div className="settings-actions">
+                <button type="submit" className="btn btn-primary">Passwort ändern</button>
+              </div>
+            </form>
+          </SettingsCard>
+
+          <SettingsCard id="results" title="Gespeicherte Ergebnisse">
+            <div className="empty-state">
+              <span className="empty-state-icon" aria-hidden="true"><DocumentIcon size={28} /></span>
+              <p className="empty-state-title">Noch keine Ergebnisse gespeichert</p>
+              <p>Nach einem Anspruch-Check kannst du dein Ergebnis hier ablegen.</p>
+              <Link to="/check" className="btn btn-secondary">Anspruch prüfen</Link>
             </div>
+          </SettingsCard>
 
-            {profileStatus && (
-              <p className={profileStatus.type === 'success' ? 'form-success' : 'check-error'} role="status">
-                {profileStatus.text}
+          <SettingsCard
+            id="delete"
+            title="Konto löschen"
+            description="Dein Konto und alle gespeicherten Daten (Angaben und Ergebnisse) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+            danger
+          >
+            {deleteError && (
+              <p className="alert alert-error" role="alert">
+                <AlertIcon size={18} />
+                {deleteError}
               </p>
             )}
-
-            <div className="settings-actions">
-              <button type="button" className="button-outline-dark" onClick={handleDeleteProfile}>
-                Angaben löschen
-              </button>
-              <button type="submit" className="button-primary" disabled={isSavingProfile}>
-                {isSavingProfile ? 'Wird gespeichert…' : 'Angaben speichern'}
+            <div>
+              <button type="button" className="btn btn-danger" onClick={handleDeleteAccount}>
+                Konto endgültig löschen
               </button>
             </div>
-          </form>
-        )}
-      </SettingsCard>
-
-      <div className="settings-row">
-        <SettingsCard id="email" title="E-Mail-Adresse ändern">
-          <form className="settings-form" onSubmit={preventSubmit} noValidate>
-            <div className="form-field">
-              <label htmlFor="newEmail">Neue E-Mail-Adresse</label>
-              <input id="newEmail" name="newEmail" type="email" autoComplete="email" spellCheck={false} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="emailPassword">Aktuelles Passwort</label>
-              <input id="emailPassword" name="currentPassword" type="password" autoComplete="current-password" />
-              <span className="form-hint">Zur Sicherheit bestätigst du die Änderung mit deinem Passwort.</span>
-            </div>
-            <div className="settings-actions">
-              <button type="submit" className="button-primary">E-Mail ändern</button>
-            </div>
-          </form>
-        </SettingsCard>
-
-        <SettingsCard id="password" title="Passwort ändern">
-          <form className="settings-form" onSubmit={preventSubmit} noValidate>
-            <div className="form-field">
-              <label htmlFor="currentPassword">Aktuelles Passwort</label>
-              <input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" />
-            </div>
-            <div className="form-field">
-              <label htmlFor="newPassword">Neues Passwort</label>
-              <input id="newPassword" name="newPassword" type="password" autoComplete="new-password" />
-              <span className="form-hint">Mindestens 10 Zeichen mit Groß- und Kleinbuchstaben, Ziffer und Sonderzeichen.</span>
-            </div>
-            <div className="form-field">
-              <label htmlFor="newPasswordRepeat">Neues Passwort wiederholen</label>
-              <input id="newPasswordRepeat" name="newPasswordRepeat" type="password" autoComplete="new-password" />
-            </div>
-            <div className="settings-actions">
-              <button type="submit" className="button-primary">Passwort ändern</button>
-            </div>
-          </form>
-        </SettingsCard>
+          </SettingsCard>
+        </div>
       </div>
-
-      <SettingsCard id="results" title="Gespeicherte Ergebnisse">
-        <div className="empty-state">
-          <p><strong>Noch keine Ergebnisse gespeichert.</strong></p>
-          <p>Nach einem Anspruch-Check kannst du dein Ergebnis hier speichern.</p>
-          <Link to="/check" className="button-primary">Jetzt prüfen</Link>
-        </div>
-      </SettingsCard>
-
-      <SettingsCard
-        id="delete"
-        title="Konto löschen"
-        description="Dein Konto und alle gespeicherten Daten (Angaben und Ergebnisse) werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden."
-        danger
-      >
-        {deleteError && <p className="check-error" role="alert">{deleteError}</p>}
-        <div className="settings-actions settings-actions-start">
-          <button type="button" className="button-danger" onClick={handleDeleteAccount}>
-            Konto endgültig löschen
-          </button>
-        </div>
-      </SettingsCard>
     </div>
   )
 }

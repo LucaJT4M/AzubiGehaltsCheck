@@ -12,7 +12,12 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
 
   // Noch unklar, ob jemand angemeldet ist → warten statt sofort umzuleiten
   if (isLoading) {
-    return <p className="page-loading">Wird geladen…</p>
+    return (
+      <div className="page-loading" role="status">
+        <span className="spinner spinner-lg" aria-hidden="true" />
+        Wird geladen…
+      </div>
+    )
   }
 
   if (!user) {

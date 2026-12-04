@@ -1,18 +1,14 @@
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/UseAuth'
+import { CheckIcon, ClockIcon, ShieldIcon } from '../components/Icons'
+import { useCountUp } from '../hooks/useCountUp'
 
-// Häkchen-Symbol, wird mehrfach auf der Seite benutzt
-function CheckIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.5"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  )
-}
-
-const trustPoints = ['kostenlos', 'ohne Anmeldung', 'in 2 Minuten']
+const trustPoints = [
+  { icon: <CheckIcon size={18} />, text: 'Kostenlos' },
+  { icon: <ShieldIcon size={18} />, text: 'Ohne Anmeldung' },
+  { icon: <ClockIcon size={18} />, text: 'In 2 Minuten' },
+]
 
 const exampleResults = [
   { name: 'Berufsausbildungsbeihilfe', authority: 'Agentur für Arbeit' },
@@ -20,59 +16,81 @@ const exampleResults = [
   { name: 'Fahrtkosten', authority: 'Steuererklärung' },
 ]
 
-// Startseite: Foto im Hintergrund, links Text und Buttons, rechts Beispiel-Ergebnis
+// Startseite: Foto im Hintergrund, links Einstieg, rechts ein Beispiel-Ergebnis,
+// das beim Laden einmal "durchsucht" wird (Lupe läuft über die Liste)
 export function StartPage() {
-  const {user, isLoading } = useAuth()
-  return (
-    <section className="hero">
-      <div className="hero-inner">
+  const { user, isLoading } = useAuth()
+  // Zähler startet, wenn die Lupe die erste Zeile erreicht
+  const foundCount = useCountUp(exampleResults.length, 1700, 800)
 
-        {/* Linke Spalte */}
+  return (
+    <section className="hero" aria-labelledby="hero-title">
+      <div className="container hero-inner">
         <div className="hero-content">
-          <span className="badge">Für Azubis in ganz Deutschland</span>
-          <h1 className="hero-title">Vielleicht steht dir mehr zu, als du denkst.</h1>
+          <p className="hero-badge">Für Azubis in ganz Deutschland</p>
+          <h1 id="hero-title" className="hero-title">
+            Vielleicht steht dir mehr zu, als du denkst.
+          </h1>
           <p className="hero-text">
-            Beantworte fünf kurze Fragen und sieh sofort, welche Zuschüsse du in
-            deiner Ausbildung bekommen könntest – mit Link zum Antrag.
+            Beantworte fünf kurze Fragen und sieh sofort, welche Zuschüsse du in deiner
+            Ausbildung bekommen könntest – mit Link zum Antrag.
           </p>
-          
-          <div className="button-group">
-            <Link to="/check" className="button button-primary">Jetzt kostenlos prüfen</Link>
-            
-            {/* Angemeldet → zum Konto, sonst → zur Anmeldung */}
-            {isLoading ? null : user ?(
-              <Link to="/konto" className="button button-outline">Mein Konto</Link>
-              ) : (
-                <Link to="/login" className="button button-outline">Anmelden</Link>
+
+          <div className="hero-actions">
+            <Link to="/check" className="btn btn-bright btn-lg">Jetzt kostenlos prüfen</Link>
+            {isLoading ? null : user ? (
+              <Link to="/konto" className="btn btn-ghost-light btn-lg">Mein Konto</Link>
+            ) : (
+              <Link to="/login" className="btn btn-ghost-light btn-lg">Anmelden</Link>
             )}
           </div>
 
           <ul className="trust-list">
             {trustPoints.map((point) => (
-              <li key={point}><CheckIcon />{point}</li>
+              <li key={point.text}>
+                {point.icon}
+                {point.text}
+              </li>
             ))}
           </ul>
         </div>
 
-        {/* Rechte Spalte: Beispiel-Ergebnis */}
-        <aside className="result-card" aria-label="Beispiel für ein Ergebnis">
-          <span className="result-label">Beispiel-Ergebnis</span>
-          <p className="result-title">3 Leistungen gefunden</p>
-          <ul className="result-list">
-            {exampleResults.map((result) => (
-              <li key={result.name} className="result-item">
-                <span className="result-check"><CheckIcon /></span>
-                <span className="result-text">
+        <aside className="demo-card" aria-label="Beispiel für ein Ergebnis">
+          <div className="demo-card-head">
+            <span className="demo-card-label">Beispiel-Ergebnis</span>
+            <span className="demo-card-pill">Orientierung</span>
+          </div>
+
+          <p className="demo-card-title" aria-hidden="true">
+            <span className="demo-count">{foundCount}</span> Leistungen gefunden
+          </p>
+          <p className="sr-only">{exampleResults.length} Leistungen gefunden</p>
+
+          <div className="demo-list-wrap">
+            {/* Lupe, die einmal über die Liste läuft */}
+            <span className="demo-lens" aria-hidden="true" />
+            <ul className="demo-list">
+            {exampleResults.map((result, index) => (
+              <li
+                key={result.name}
+                className="demo-item"
+                style={{ '--i': index } as CSSProperties}
+              >
+                <span className="demo-check" aria-hidden="true">
+                  <CheckIcon size={16} />
+                </span>
+                <span className="demo-text">
                   <strong>{result.name}</strong>
                   <span>{result.authority}</span>
                 </span>
-                <span className="result-link">Antrag →</span>
+                <span className="demo-link">Antrag</span>
               </li>
             ))}
-          </ul>
-          <p className="result-note">Orientierung, keine Rechtsberatung · Quelle bei jeder Leistung</p>
-        </aside>
+            </ul>
+          </div>
 
+          <p className="demo-note">Bei jeder Leistung siehst du die Quelle und den Stand der Regeln.</p>
+        </aside>
       </div>
     </section>
   )
