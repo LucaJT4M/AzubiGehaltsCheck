@@ -85,6 +85,9 @@ if (app.Environment.IsDevelopment())
         .GetRequiredService<ApplicationDbContext>();
 
     await db.Database.MigrateAsync();
+
+    // Startdaten (Leistungen + Regeln), nur wenn die Tabelle noch leer ist
+    await DbSeeder.SeedAsync(db);
 }
 
 // Aspire health endpoints
