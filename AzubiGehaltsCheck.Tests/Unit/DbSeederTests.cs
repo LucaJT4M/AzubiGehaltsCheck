@@ -34,7 +34,7 @@ public class DbSeederTests
     {
         using var database = new TestDatabase();
 
-        await DbSeeder.SeedAsync(database.Context);
+        (await DbSeeder.SeedAsync(database.Context)).Should().BeTrue();
 
         await using var check = database.CreateContext();
         var benefits = await check.Benefits.Include(b => b.Rules).ToListAsync();
@@ -48,7 +48,7 @@ public class DbSeederTests
         using var database = new TestDatabase();
         database.SeedBenefit();
 
-        await DbSeeder.SeedAsync(database.Context);
+        (await DbSeeder.SeedAsync(database.Context)).Should().BeFalse();
 
         await using var check = database.CreateContext();
         (await check.Benefits.CountAsync()).Should().Be(1);

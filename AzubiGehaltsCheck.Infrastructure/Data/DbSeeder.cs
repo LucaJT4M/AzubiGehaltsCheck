@@ -17,15 +17,18 @@ namespace AzubiGehaltsCheck.Infrastructure.Data;
 /// </remarks>
 public static class DbSeeder
 {
-    public static async Task SeedAsync(ApplicationDbContext db, CancellationToken ct = default)
+    /// <summary>Schreibt die Startdaten, wenn noch keine Leistung existiert.</summary>
+    /// <returns>true, wenn die Daten geschrieben wurden; false, wenn bereits Daten vorhanden waren.</returns>
+    public static async Task<bool> SeedAsync(ApplicationDbContext db, CancellationToken ct = default)
     {
         if (await db.Benefits.AnyAsync(ct))
         {
-            return;
+            return false;
         }
 
         db.Benefits.AddRange(CreateBenefits());
         await db.SaveChangesAsync(ct);
+        return true;
     }
 
     /// Öffentlich, damit Tests die Startdaten ohne Datenbank prüfen können.
