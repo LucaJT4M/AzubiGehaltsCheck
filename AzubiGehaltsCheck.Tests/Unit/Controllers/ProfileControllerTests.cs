@@ -21,11 +21,19 @@ public class ProfileControllerTests : IDisposable
         return controller;
     }
 
-    private static UpdateProfileRequest EmptyRequest =>
-        new(null, null, null, null, null, null, null, null);
+    private static UpdateProfileRequest EmptyRequest => new();
 
-    private static UpdateProfileRequest SampleRequest =>
-        new(2005, TrainingType.InCompany, 900m, false, 12.5m, false, true, true);
+    private static UpdateProfileRequest SampleRequest => new()
+    {
+        YearBorn = 2005,
+        TrainingType = TrainingType.InCompany,
+        GrossSalary = 900m,
+        LivesWithParents = false,
+        CommuteKm = 12.5m,
+        PreviousQualification = false,
+        IsMarried = true,
+        ChildrenInHousehold = true,
+    };
 
     [Fact]
     public async Task GetAccountDetails_Returns_Unauthorized_Without_User()
@@ -64,8 +72,17 @@ public class ProfileControllerTests : IDisposable
         var result = await CreateController().GetAccountDetails(CancellationToken.None);
 
         result.Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeEquivalentTo(new UpdateProfileRequest(
-                2005, TrainingType.SchoolBased, 850.50m, true, 20m, false, false, false));
+            .Which.Value.Should().BeEquivalentTo(new UpdateProfileRequest
+            {
+                YearBorn = 2005,
+                TrainingType = TrainingType.SchoolBased,
+                GrossSalary = 850.50m,
+                LivesWithParents = true,
+                CommuteKm = 20m,
+                PreviousQualification = false,
+                IsMarried = false,
+                ChildrenInHousehold = false,
+            });
     }
 
     [Fact]

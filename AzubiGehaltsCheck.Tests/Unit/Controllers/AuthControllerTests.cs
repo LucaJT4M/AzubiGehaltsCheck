@@ -85,7 +85,7 @@ public class AuthControllerTests : IDisposable
             .ReturnsAsync(new ApplicationUser { Email = "belegt@example.com" });
 
         var result = await CreateController(userManager)
-            .Register(new RegisterRequest("belegt@example.com", "Passwort123!"));
+            .Register(new RegisterRequest { Email = "belegt@example.com", Password = "Passwort123!" });
 
         result.Should().BeOfType<ConflictObjectResult>();
     }
@@ -99,7 +99,7 @@ public class AuthControllerTests : IDisposable
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Passwort zu schwach" }));
 
         var result = await CreateController(userManager)
-            .Register(new RegisterRequest("neu@example.com", "Passwort123!"));
+            .Register(new RegisterRequest { Email = "neu@example.com", Password = "Passwort123!" });
 
         result.Should().BeOfType<BadRequestObjectResult>()
             .Which.Value.Should().BeOfType<ProblemDetails>()
@@ -117,7 +117,7 @@ public class AuthControllerTests : IDisposable
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Rolle fehlt" }));
 
         var result = await CreateController(userManager)
-            .Register(new RegisterRequest("neu@example.com", "Passwort123!"));
+            .Register(new RegisterRequest { Email = "neu@example.com", Password = "Passwort123!" });
 
         result.Should().BeOfType<ObjectResult>()
             .Which.StatusCode.Should().Be(500);
@@ -135,7 +135,7 @@ public class AuthControllerTests : IDisposable
         AllowIssuingTokens(userManager);
 
         var controller = CreateController(userManager);
-        var result = await controller.Register(new RegisterRequest("neu@example.com", "Passwort123!"));
+        var result = await controller.Register(new RegisterRequest { Email = "neu@example.com", Password = "Passwort123!" });
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         Value(ok.Value!, "accessToken").Should().NotBeNull();
@@ -157,7 +157,7 @@ public class AuthControllerTests : IDisposable
         userManager.Setup(m => m.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync((ApplicationUser?)null);
 
         var result = await CreateController(userManager)
-            .Login(new LoginRequest("unbekannt@example.com", "Passwort123!"));
+            .Login(new LoginRequest { Email = "unbekannt@example.com", Password = "Passwort123!" });
 
         result.Should().BeOfType<UnauthorizedObjectResult>();
     }
@@ -178,7 +178,7 @@ public class AuthControllerTests : IDisposable
             userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
-        var result = await controller.Login(new LoginRequest("user@example.com", "falsch"));
+        var result = await controller.Login(new LoginRequest { Email = "user@example.com", Password = "falsch" });
 
         result.Should().BeOfType<UnauthorizedObjectResult>();
 
@@ -203,7 +203,7 @@ public class AuthControllerTests : IDisposable
             userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
-        var result = await controller.Login(new LoginRequest("user@example.com", "falsch"));
+        var result = await controller.Login(new LoginRequest { Email = "user@example.com", Password = "falsch" });
 
         result.Should().BeOfType<ObjectResult>()
             .Which.StatusCode.Should().Be(423);
@@ -226,7 +226,7 @@ public class AuthControllerTests : IDisposable
             userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
-        var result = await controller.Login(new LoginRequest("user@example.com", "richtig"));
+        var result = await controller.Login(new LoginRequest { Email = "user@example.com", Password = "richtig" });
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         Value(ok.Value!, "accessToken").Should().Be($"access-token-for-{user.Id}");

@@ -16,10 +16,20 @@ public class CheckControllerTests : IDisposable
 
     private CheckController CreateController() => new(_db.Context);
 
-    private static CheckInput Input(
+    private static CheckRequest Input(
         TrainingType trainingType = TrainingType.InCompany,
         decimal grossSalary = 900m) =>
-        new(2005, trainingType, grossSalary, false, 10m, false, false, false);
+        new()
+        {
+            BirthYear = 2005,
+            TrainingType = trainingType,
+            GrossSalary = grossSalary,
+            LivesWithParents = false,
+            CommuteKm = 10m,
+            PreviousQualification = false,
+            IsMarried = false,
+            ChildrenInHousehold = false,
+        };
 
     private void AddRule(Benefit benefit, RuleField field, RuleOperator op, string value)
     {

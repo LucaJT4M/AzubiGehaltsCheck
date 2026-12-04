@@ -16,7 +16,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
         [EnableRateLimiting("check")]
         [HttpPost]
         public async Task<ActionResult<IEnumerator<BenefitMatchDto>>> CheckForBenefitWithoutSaving(
-            [FromBody] CheckInput input, CancellationToken ct
+            [FromBody] CheckRequest request, CancellationToken ct
         )
         {
             var benefits = await _dbContext.Benefits
@@ -24,7 +24,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 .Where(b => b.IsActive)
                 .ToListAsync(ct);
 
-            var matches = RuleEvaluator.FindMatchingBenefits(benefits, input, DateOnly.FromDateTime(DateTime.UtcNow));
+            var matches = RuleEvaluator.FindMatchingBenefits(
+                benefits, request.ToCheckInput(), DateOnly.FromDateTime(DateTime.UtcNow));
 
             return Ok(matches.Select(b => new BenefitMatchDto(b.Id, b.Name, b.Description, b.ApplicationUrl, b.Source, b.ValidFrom, b.ValidUntil)));
         }

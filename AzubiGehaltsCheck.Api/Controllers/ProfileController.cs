@@ -29,10 +29,17 @@ namespace AzubiGehaltsCheck.Api.Controllers
 
             if (profile is null) return NotFound();   // or Ok(null) if the frontend prefers that
 
-            return Ok(new UpdateProfileRequest(
-                profile.YearBorn, profile.TrainingType, profile.GrossSalary,
-                profile.LivesWithParents, profile.CommuteKm,
-                profile.PreviousQualification, profile.IsMarried, profile.ChildrenInHousehold));
+            return Ok(new UpdateProfileRequest
+            {
+                YearBorn = profile.YearBorn,
+                TrainingType = profile.TrainingType,
+                GrossSalary = profile.GrossSalary,
+                LivesWithParents = profile.LivesWithParents,
+                CommuteKm = profile.CommuteKm,
+                PreviousQualification = profile.PreviousQualification,
+                IsMarried = profile.IsMarried,
+                ChildrenInHousehold = profile.ChildrenInHousehold,
+            });
         }
 
         /// Löscht die gespeicherten Angaben des Nutzers (das Konto bleibt bestehen)
