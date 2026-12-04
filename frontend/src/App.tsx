@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { AccountPage } from './pages/AccountPage'
+import { AdminPage } from './pages/AdminPage'
 import { CheckPage } from './pages/CheckPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -21,6 +22,11 @@ export default function App() {
         {/* Nur für angemeldete Nutzer */}
         <Route element={<ProtectedRoute />}>
           <Route path="/konto" element={<AccountPage />} />
+        </Route>
+
+        {/* Nur für Admins */}
+        <Route element={<ProtectedRoute requiredRole="Admin" />}>
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

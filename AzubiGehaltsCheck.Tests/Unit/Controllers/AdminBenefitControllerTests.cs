@@ -70,8 +70,27 @@ public class AdminBenefitControllerTests : IDisposable
         var result = await CreateController().GetAllBenefits(CancellationToken.None);
 
         var value = result.Result.Should().BeOfType<OkObjectResult>().Subject
-            .Value.Should().BeAssignableTo<IEnumerable<BenefitMatchDto>>().Subject;
+            .Value.Should().BeAssignableTo<IEnumerable<AdminBenefitDto>>().Subject;
         value.Select(b => b.Name).Should().BeEquivalentTo(["Aktiv", "Inaktiv"]);
+    }
+
+    [Fact]
+    public async Task GetAllBenefits_Includes_Status_And_Rules()
+    {
+        _db.SeedBenefit(b =>
+        {
+            b.Name = "Kindergeld";
+            b.IsActive = false;
+            b.Rules = [new Rule { Field = RuleField.Age, Operator = RuleOperator.LessThan, Value = "25" }];
+        });
+
+        var result = await CreateController().GetAllBenefits(CancellationToken.None);
+
+        var benefit = result.Result.Should().BeOfType<OkObjectResult>().Subject
+            .Value.Should().BeAssignableTo<IEnumerable<AdminBenefitDto>>().Subject.Single();
+        benefit.IsActive.Should().BeFalse();
+        benefit.Rules.Should().ContainSingle(r =>
+            r.Field == RuleField.Age && r.Operator == RuleOperator.LessThan && r.Value == "25");
     }
 
     [Fact]
@@ -97,6 +116,7 @@ public class AdminBenefitControllerTests : IDisposable
         saved.Source.Should().Be("https://example.org/quelle");
         saved.ValidUntil.Should().Be(new DateOnly(2027, 12, 31));
         saved.IsActive.Should().BeFalse();
+        saved.ValidFrom.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow));
         saved.Rules.Should().BeEmpty();
 
         // Admin-Änderung wird auditiert (Projektplan 5.3).

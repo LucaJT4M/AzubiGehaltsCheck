@@ -22,8 +22,9 @@ namespace AzubiGehaltsCheck.Api.Controllers
         private readonly IMapper _mapper = mapper;
         private readonly IAuditLogger _auditLogger = auditLogger;
 
+        /// Alle Leistungen (auch inaktive) mit ihren Regeln – für die Admin-Seite.
         [HttpGet]
-        public async Task<ActionResult<List<BenefitMatchDto>>> GetAllBenefits(CancellationToken ct)
+        public async Task<ActionResult<List<AdminBenefitDto>>> GetAllBenefits(CancellationToken ct)
         {
             var userId = _userManager.GetUserId(User);
             if (userId == null)
@@ -31,12 +32,26 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            var benefits = await _dbContext.Benefits.AsNoTracking().ToListAsync(ct);
+            var benefits = await _dbContext.Benefits
+                .AsNoTracking()
+                .OrderBy(b => b.Name)
+                .Select(b => new AdminBenefitDto(
+                    b.Id,
+                    b.Name,
+                    b.Description,
+                    b.ApplicationUrl,
+                    b.Source,
+                    b.ValidFrom,
+                    b.ValidUntil,
+                    b.IsActive,
+                    b.Rules
+                        .OrderBy(r => r.Id)
+                        .Select(r => new AdminRuleDto(r.Id, r.Field, r.Operator, r.Value))
+                        .ToList()))
+                .ToListAsync(ct);
 
-            var returnList = _mapper.Map<List<BenefitMatchDto>>(benefits);
-
-            return Ok(returnList);
-        } 
+            return Ok(benefits);
+        }
 
         [HttpPost]
         public async Task<IActionResult> CreateBenefit(BenefitPostDTO benefit, CancellationToken ct)
@@ -48,6 +63,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
             }
 
             Benefit newBenefit = _mapper.Map<Benefit>(benefit);
+            // Neue Leistungen gelten ab dem Tag, an dem sie angelegt werden
+            newBenefit.ValidFrom = DateOnly.FromDateTime(DateTime.UtcNow);
             
             _dbContext.Benefits.Add(newBenefit);
             await _dbContext.SaveChangesAsync(ct);
@@ -108,4 +125,4 @@ namespace AzubiGehaltsCheck.Api.Controllers
             return NoContent();
         }
     }
-}
+}

@@ -84,6 +84,9 @@ export function Layout() {
               <span className="nav-placeholder" aria-hidden="true" />
             ) : user ? (
               <>
+                {user.roles.includes('Admin') && (
+                  <NavLink to="/admin" className="nav-link">Verwaltung</NavLink>
+                )}
                 <NavLink to="/konto" className="nav-link nav-link-account">
                   <span className="nav-avatar" aria-hidden="true">
                     {user.email.charAt(0).toUpperCase()}
