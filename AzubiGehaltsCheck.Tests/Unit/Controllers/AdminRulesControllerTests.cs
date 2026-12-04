@@ -19,7 +19,8 @@ public class AdminRulesControllerTests : IDisposable
         var controller = new AdminRulesController(
             _db.Context,
             TestHelpers.UserManager(userId).Object,
-            TestHelpers.Mapper());
+            TestHelpers.Mapper(),
+            TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller, TestHelpers.Principal(userId, roles: ["Admin"]));
         return controller;
     }

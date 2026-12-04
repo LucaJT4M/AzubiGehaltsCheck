@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  # Projektplan 6.1: alle automatisierten Tests bei jedem Push
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Bei Pushes jeden Commit fertig testen; nur bei PRs alte Läufe abbrechen.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  backend:
+    name: Backend (Build + Unit-Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: .NET SDK 10 einrichten
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: NuGet-Pakete cachen
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.slnx') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      # Bewusst nur das Testprojekt (zieht Api/Domain/Infrastructure/ServiceDefaults mit):
+      # der AppHost braucht die Aspire-CLI und wird für Build/Tests nicht gebraucht.
+      - name: Abhängigkeiten wiederherstellen
+        run: dotnet restore AzubiGehaltsCheck.Tests/AzubiGehaltsCheck.Tests.csproj
+
+      # Projektplan 5.3: bekannte Schwachstellen in NuGet-Paketen sichtbar machen.
+      - name: NuGet-Schwachstellen prüfen
+        run: |
+          set -o pipefail
+          dotnet list AzubiGehaltsCheck.Tests/AzubiGehaltsCheck.Tests.csproj package \
+            --vulnerable --include-transitive | tee nuget-vulnerable.log
+          if grep -Fq "has the following vulnerable packages" nuget-vulnerable.log; then
+            echo "::error::Verwundbare NuGet-Pakete gefunden (siehe Log)."
+            exit 1
+          fi
+
+      - name: Backend bauen (Release)
+        run: dotnet build AzubiGehaltsCheck.Tests/AzubiGehaltsCheck.Tests.csproj -c Release --no-restore
+
+      - name: Unit-Tests ausführen
+        run: >
+          dotnet test AzubiGehaltsCheck.Tests/AzubiGehaltsCheck.Tests.csproj
+          -c Release --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Testergebnisse hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 7
+
+  frontend:
+    name: Frontend (Lint + Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Abhängigkeiten installieren
+        run: npm ci --no-audit --no-fund
+
+      # Projektplan 5.3: npm audit bricht bei hohen/kritischen Schwachstellen ab.
+      - name: npm-Schwachstellen prüfen
+        run: npm audit --audit-level=high
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Produktions-Build
+        run: npm run build

@@ -19,7 +19,7 @@ namespace AzubiGehaltsCheck.Domain.Entities
     public enum AuditAction
     {
         Login = 0,
-        Regiser = 1,
+        Register = 1,
         Delete = 2,
         AdminCreate = 3,
         AdminUpdate = 4,

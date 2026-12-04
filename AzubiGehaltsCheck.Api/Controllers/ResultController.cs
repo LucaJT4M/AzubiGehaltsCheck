@@ -57,9 +57,14 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 await _dbContext.SaveChangesAsync(ct);
                 return Ok("Successfully created Result");
             }
-            catch (System.Exception err)
+            catch (System.Exception)
             {
-                return BadRequest("Could not create Result: "+ err);
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Result could not be saved.",
+                    Detail = "The result could not be stored.",
+                    Status = StatusCodes.Status400BadRequest
+                });
             }
         }
         [HttpDelete("{id}")]

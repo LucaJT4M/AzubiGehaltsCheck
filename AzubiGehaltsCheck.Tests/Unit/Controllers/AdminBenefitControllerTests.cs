@@ -1,5 +1,6 @@
 using AzubiGehaltsCheck.Api.Controllers;
 using AzubiGehaltsCheck.Api.DTOs;
+using AzubiGehaltsCheck.Domain.Entities;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using AzubiGehaltsCheck.Tests.Unit.Support;
 using FluentAssertions;
@@ -20,7 +21,8 @@ public class AdminBenefitControllerTests : IDisposable
         var controller = new AdminBenefitController(
             _db.Context,
             TestHelpers.UserManager(userId).Object,
-            TestHelpers.Mapper());
+            TestHelpers.Mapper(),
+            TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller, TestHelpers.Principal(userId, roles: ["Admin"]));
         return controller;
     }
@@ -96,6 +98,10 @@ public class AdminBenefitControllerTests : IDisposable
         saved.ValidUntil.Should().Be(new DateOnly(2027, 12, 31));
         saved.IsActive.Should().BeFalse();
         saved.Rules.Should().BeEmpty();
+
+        // Admin-Änderung wird auditiert (Projektplan 5.3).
+        _db.Context.AuditLogs.Should().ContainSingle(a =>
+            a.Action == AuditAction.AdminCreate && a.Successfull);
     }
 
     [Fact]

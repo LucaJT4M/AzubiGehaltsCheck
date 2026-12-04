@@ -402,15 +402,6 @@ namespace AzubiGehaltsCheck.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.AuditLog", b =>
-                {
-                    b.HasOne("AzubiGehaltsCheck.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("AzubiGehaltsCheck.Domain.Entities.Profile", b =>
                 {
                     b.HasOne("AzubiGehaltsCheck.Infrastructure.Identity.ApplicationUser", null)

@@ -1,6 +1,7 @@
 using AutoMapper;
 using AzubiGehaltsCheck.Api.DTOs;
 using AzubiGehaltsCheck.Domain.Entities;
+using AzubiGehaltsCheck.Infrastructure.Audit;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +15,12 @@ namespace AzubiGehaltsCheck.Api.Controllers
     [ApiController]
     [Authorize(Roles = "Admin")]
     [Route("api/admin/[controller]")]
-    public class AdminBenefitController(ApplicationDbContext dbContext, UserManager<ApplicationUser> userManager, IMapper mapper) : ControllerBase
+    public class AdminBenefitController(ApplicationDbContext dbContext, UserManager<ApplicationUser> userManager, IMapper mapper, IAuditLogger auditLogger) : ControllerBase
     {
         private readonly ApplicationDbContext _dbContext = dbContext;
         private readonly UserManager<ApplicationUser> _userManager = userManager;
         private readonly IMapper _mapper = mapper;
+        private readonly IAuditLogger _auditLogger = auditLogger;
 
         [HttpGet]
         public async Task<ActionResult<List<BenefitMatchDto>>> GetAllBenefits(CancellationToken ct)
@@ -50,6 +52,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
             _dbContext.Benefits.Add(newBenefit);
             await _dbContext.SaveChangesAsync(ct);
 
+            await _auditLogger.LogAsync(userId, AuditAction.AdminCreate, success: true, ct);
+
             return NoContent();
         }
 
@@ -75,6 +79,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
 
             await _dbContext.SaveChangesAsync(ct);
 
+            await _auditLogger.LogAsync(userId, AuditAction.AdminUpdate, success: true, ct);
+
             return NoContent();
         }
 
@@ -96,7 +102,9 @@ namespace AzubiGehaltsCheck.Api.Controllers
 
             _dbContext.Benefits.Remove(benefit);
             await _dbContext.SaveChangesAsync(ct);
-            
+
+            await _auditLogger.LogAsync(userId, AuditAction.AdminDelete, success: true, ct);
+
             return NoContent();
         }
     }

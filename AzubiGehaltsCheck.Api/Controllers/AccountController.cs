@@ -1,4 +1,5 @@
 using AzubiGehaltsCheck.Domain.Entities;
+using AzubiGehaltsCheck.Infrastructure.Audit;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -11,10 +12,14 @@ namespace AzubiGehaltsCheck.Api.Controllers
     [ApiController]
     [Authorize]
     [Route("api/[controller]")]
-    public class AccountController(ApplicationDbContext dbContext, UserManager<ApplicationUser> userManager) : ControllerBase
+    public class AccountController(
+        ApplicationDbContext dbContext,
+        UserManager<ApplicationUser> userManager,
+        IAuditLogger auditLogger) : ControllerBase
     {
         private readonly ApplicationDbContext _dbContext = dbContext;
         private readonly UserManager<ApplicationUser> _userManager = userManager;
+        private readonly IAuditLogger _auditLogger = auditLogger;
 
         /// <summary>
         /// Endpunkt, welcher der User selbst triggern kann um seinen Account mit allen Daten zu löschen. Anschließend wird ein Audit erstellt.
@@ -29,38 +34,28 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 return Unauthorized();
             }
 
-            // Profil daten löschen
-            var profile = await _dbContext.Profiles
-                .AsNoTracking()
-                .Where(p => p.UserId == userId)
-                .FirstOrDefaultAsync(ct);
-
-            if (profile == null)
-            {
-                return NotFound("No profile Data found");
-            }
-            _ = _dbContext.Profiles.Remove(profile);
-
-            // User in User Tabelle löschen
+            // User in User Tabelle suchen
             var user = await _userManager.FindByIdAsync(userId);
-            if (user == null) {
+            if (user == null)
+            {
                 return NotFound("User not found");
             }
 
+            // Ein Konto muss auch ohne gespeichertes Profil löschbar sein
+            // (Projektplan 2.1/5.3: Kontolöschung inklusive aller zugehörigen Daten).
+            _ = await _dbContext.Profiles
+                .Where(p => p.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            // Ergebnisse, Tokens und Rollen hängen per FK am Benutzer und werden mitgelöscht.
             var userDeleteResult = await _userManager.DeleteAsync(user);
             if (!userDeleteResult.Succeeded)
             {
                 return BadRequest(userDeleteResult.Errors);
             }
 
-            // Audit Log hinzufügen
-            var newAudit = new AuditLog() {
-                UserId = userId.ToString(),
-                Action = AuditAction.Delete,
-                Time = DateTime.Now,
-                Successfull = true
-            };
-            _ = await _dbContext.AuditLogs.AddAsync(newAudit, ct);
+            // Der Audit-Eintrag hat bewusst keinen FK und überlebt damit die Löschung.
+            await _auditLogger.LogAsync(userId, AuditAction.Delete, success: true, ct);
 
             return Ok();
         }

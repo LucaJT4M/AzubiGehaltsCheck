@@ -88,12 +88,10 @@ namespace AzubiGehaltsCheck.Infrastructure.Data
                 entity.HasIndex(e => e.UserId).HasDatabaseName("IX_AuditLogs_UserId");
                 entity.HasIndex(e => e.Time).HasDatabaseName("IX_AuditLogs_Time");
 
-                // AuditLog.UserId is a required FK, so SetNull is not allowed here;
-                // deleting the account takes its audit entries with it.
-                entity.HasOne<ApplicationUser>()
-                    .WithMany()
-                    .HasForeignKey(e => e.UserId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                // Bewusst KEIN Fremdschlüssel auf AspNetUsers: Audit-Einträge müssen
+                // die Kontolöschung überleben, sonst wäre gerade der Eintrag über die
+                // Löschung sofort wieder weg. Gespeichert wird nur die Benutzerkennung,
+                // keine Profildaten (Projektplan 5.3).
             });
         }
     }

@@ -4,12 +4,15 @@ using AzubiGehaltsCheck.Domain.Check;
 namespace AzubiGehaltsCheck.Api.DTOs
 {
     /// Profil zum Lesen und Speichern; null = keine Angabe
+    /// <remarks>
+    /// "property:" ist bei Records nötig, damit die MVC-Validierung die Attribute sieht.
+    /// </remarks>
     public record UpdateProfileRequest(
-        [Range(1900, 2100)] int? YearBorn,
-        TrainingType? TrainingType,
-        [Range(0, 100_000)] decimal? GrossSalary,
+        [property: Range(1900, 2100)] int? YearBorn,
+        [property: EnumDataType(typeof(TrainingType))] TrainingType? TrainingType,
+        [property: Range(0, 100_000)] decimal? GrossSalary,
         bool? LivesWithParents,
-        [Range(0, 1_000)] decimal? CommuteKm,
+        [property: Range(0, 1_000)] decimal? CommuteKm,
         bool? PreviousQualification,
         bool? IsMarried,
         bool? ChildrenInHousehold)

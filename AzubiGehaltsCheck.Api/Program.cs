@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using AzubiGehaltsCheck.Api.Middleware;
 
 // config for the secret auth key stored in user secrets (when local dev)
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +32,79 @@ builder.AddServiceDefaults();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Fehler im Produktivbetrieb als ProblemDetails (keine Stacktraces)
+builder.Services.AddProblemDetails();
+
+// CORS: ausschließlich die eigene Frontend-Adresse (Projektplan 5.3).
+// Die Adresse wird je Umgebung konfiguriert (Cors:AllowedOrigins). Außerhalb der
+// Entwicklung muss sie gesetzt sein und HTTPS verwenden, damit nicht versehentlich
+// die lokale Entwicklungsadresse produktiv freigegeben wird.
+var configuredOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? [];
+
+string[] allowedOrigins = configuredOrigins.Length > 0
+    ? configuredOrigins
+    : builder.Environment.IsDevelopment()
+        ? ["http://localhost:5173"]
+        : throw new InvalidOperationException(
+            "Cors:AllowedOrigins is not configured. Set the frontend origin for this environment.");
+
+if (allowedOrigins.Any(origin => !IsValidOrigin(origin)))
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins contains an invalid origin. Use absolute http(s) origins without a path.");
+}
+
+if (!builder.Environment.IsDevelopment() &&
+    allowedOrigins.Any(origin => !origin.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+{
+    throw new InvalidOperationException("Cors:AllowedOrigins must use HTTPS outside development.");
+}
+
+// HSTS: erzwingt HTTPS für ein Jahr, ausgeliefert über app.UseHsts() im Produktivbetrieb.
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = false;
+    options.Preload = false;
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials());
+});
+
+// Rate Limiting für Login, Registrierung und Anspruchs-Check (Projektplan 5.3)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        }));
+
+    options.AddPolicy("check", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        }));
+});
 
 // AutoMapper picks up every Profile-derived class (MappingProfile) in this assembly.
 // Without a license key this only logs a warning; the key comes from
@@ -94,7 +169,20 @@ if (app.Environment.IsDevelopment())
 app.MapDefaultEndpoints();
 await EnsureRolesAsync(app.Services);
 
+// Fehlerbehandlung: im Produktivbetrieb nur ProblemDetails, keine internen Details
+if (!app.Environment.IsDevelopment())
+{
+    // Einheitliche ProblemDetails auch für Statuscodes ohne Body (404, 405, ...).
+    app.UseStatusCodePages();
+    app.UseExceptionHandler();
+    app.UseHsts();
+}
+
 // Configure the HTTP request pipeline.
+app.UseSecurityHeaders();
+app.UseHttpsRedirection();
+app.UseCors();
+app.UseRateLimiter();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -111,6 +199,14 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static bool IsValidOrigin(string origin) =>
+    Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+    && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+    && !string.IsNullOrWhiteSpace(uri.Host)
+    && uri.AbsolutePath == "/"
+    && string.IsNullOrEmpty(uri.Query)
+    && string.IsNullOrEmpty(uri.Fragment);
 
 static async Task EnsureRolesAsync(IServiceProvider services)
 {

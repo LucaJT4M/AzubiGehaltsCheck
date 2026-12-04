@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AzubiGehaltsCheck.Api.Controllers;
 using AzubiGehaltsCheck.Api.DTOs.Auth;
+using AzubiGehaltsCheck.Domain.Entities;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using AzubiGehaltsCheck.Tests.Unit.Support;
 using FluentAssertions;
@@ -32,7 +33,8 @@ public class AuthControllerTests : IDisposable
             userManager.Object,
             TestHelpers.SignInManager(userManager.Object).Object,
             new FakeJwtTokenService(),
-            _db.Context);
+            _db.Context,
+            TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller, user, cookies);
         return controller;
     }
@@ -173,12 +175,16 @@ public class AuthControllerTests : IDisposable
             .ReturnsAsync(SignInResult.Failed);
 
         var controller = new AuthController(
-            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context);
+            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
         var result = await controller.Login(new LoginRequest("user@example.com", "falsch"));
 
         result.Should().BeOfType<UnauthorizedObjectResult>();
+
+        // Fehlversuch wird protokolliert, ohne Passwort oder Profildaten.
+        _db.Context.AuditLogs.Should().ContainSingle(a =>
+            a.Action == AuditAction.Login && !a.Successfull);
     }
 
     [Fact]
@@ -194,7 +200,7 @@ public class AuthControllerTests : IDisposable
             .ReturnsAsync(SignInResult.LockedOut);
 
         var controller = new AuthController(
-            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context);
+            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
         var result = await controller.Login(new LoginRequest("user@example.com", "falsch"));
@@ -217,7 +223,7 @@ public class AuthControllerTests : IDisposable
         AllowIssuingTokens(userManager);
 
         var controller = new AuthController(
-            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context);
+            userManager.Object, signInManager.Object, new FakeJwtTokenService(), _db.Context, TestHelpers.AuditLogger(_db.Context));
         TestHelpers.Attach(controller);
 
         var result = await controller.Login(new LoginRequest("user@example.com", "richtig"));
@@ -225,6 +231,10 @@ public class AuthControllerTests : IDisposable
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         Value(ok.Value!, "accessToken").Should().Be($"access-token-for-{user.Id}");
         TestHelpers.SetCookieHeader(controller).Should().Contain("refreshToken=");
+
+        // Erfolgreicher Login wird protokolliert.
+        _db.Context.AuditLogs.Should().ContainSingle(a =>
+            a.Action == AuditAction.Login && a.Successfull && a.UserId == user.Id);
     }
 
     // ---------- Me ----------

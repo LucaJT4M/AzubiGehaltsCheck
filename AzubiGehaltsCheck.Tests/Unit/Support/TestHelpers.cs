@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using AutoMapper;
 using AzubiGehaltsCheck.Api.Mapping;
+using AzubiGehaltsCheck.Infrastructure.Audit;
+using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using AzubiGehaltsCheck.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -11,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using AuditLoggerImpl = AzubiGehaltsCheck.Infrastructure.Audit.AuditLogger;
 
 namespace AzubiGehaltsCheck.Tests.Unit.Support;
 
@@ -53,6 +56,10 @@ internal static class TestHelpers
 
     public static string SetCookieHeader(ControllerBase controller) =>
         controller.Response.Headers.SetCookie.ToString();
+
+    /// Echtes Audit-Protokoll auf der Testdatenbank.
+    public static IAuditLogger AuditLogger(ApplicationDbContext context) =>
+        new AuditLoggerImpl(context);
 
     /// Echter AutoMapper mit dem Produktionsprofil; prüft dabei auch die Konfiguration.
     public static IMapper Mapper()

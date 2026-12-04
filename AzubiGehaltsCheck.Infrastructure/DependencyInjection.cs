@@ -1,4 +1,5 @@
 using System.Text;
+using AzubiGehaltsCheck.Infrastructure.Audit;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using AzubiGehaltsCheck.Infrastructure.Security;
@@ -31,18 +32,38 @@ namespace AzubiGehaltsCheck.Infrastructure
 
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
-            // PostgreSQL
+            // PostgreSQL – die Verbindungszeichenfolge kommt aus User Secrets bzw.
+            // der Umgebungsvariable ConnectionStrings__appdb, nie aus dem Repository.
+            var connectionString = configuration.GetConnectionString("appdb")
+                ?? throw new InvalidOperationException(
+                    "Connection string 'appdb' is not configured. Provide it via user secrets or ConnectionStrings__appdb.");
+
             services.AddDbContext<ApplicationDbContext>(options =>
             {
-                options.UseNpgsql(
-                    configuration.GetConnectionString("appdb"));
+                options.UseNpgsql(connectionString);
             });
+
+            // Audit-Protokollierung (Projektplan 5.3): Logins, Fehlversuche, Admin-Änderungen.
+            services.AddScoped<IAuditLogger, AuditLogger>();
 
             // Identity
             services
                 .AddIdentityApiEndpoints<ApplicationUser>()
                 .AddRoles<IdentityRole>()
                 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+            // Projektplan 5.2: Passwort-Richtlinie (min. 10 Zeichen) und Kontosperre
+            // nach 5 Fehlversuchen für 15 Minuten.
+            services.Configure<IdentityOptions>(options =>
+            {
+                options.Password.RequiredLength = 10;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            });
+
+            // Abgleich gegen bekannte unsichere Passwörter (Projektplan 5.2).
+            services.AddScoped<IPasswordValidator<ApplicationUser>, CommonPasswordValidator>();
 
             // Jwt Tokens
             services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));

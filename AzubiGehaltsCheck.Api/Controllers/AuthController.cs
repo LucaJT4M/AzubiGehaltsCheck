@@ -2,24 +2,28 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using AzubiGehaltsCheck.Api.DTOs.Auth;
+using AzubiGehaltsCheck.Domain.Entities;
+using AzubiGehaltsCheck.Infrastructure.Audit;
 using AzubiGehaltsCheck.Infrastructure.Data;
 using AzubiGehaltsCheck.Infrastructure.Identity;
 using AzubiGehaltsCheck.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace AzubiGehaltsCheck.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IJwtTokenService jwtTokenService, ApplicationDbContext dbContext) : ControllerBase
+    public class AuthController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IJwtTokenService jwtTokenService, ApplicationDbContext dbContext, IAuditLogger auditLogger) : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager = userManager;
         private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
         private readonly ApplicationDbContext _dbContext = dbContext;
         private readonly IJwtTokenService _jwtTokenService = jwtTokenService;
+        private readonly IAuditLogger _auditLogger = auditLogger;
 
         // vars for refresh Token config
         private const string RefreshTokenCookieName = "refreshToken";
@@ -27,6 +31,7 @@ namespace AzubiGehaltsCheck.Api.Controllers
         private const string RefreshTokenHashName = "RefreshTokenHash";
         private const string RefreshTokenExpiryName = "RefreshTokenExpiryUtc";
 
+        [EnableRateLimiting("auth")]
         [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterRequest request)
         {
@@ -72,9 +77,13 @@ namespace AzubiGehaltsCheck.Api.Controllers
                 });
             }
 
+            // Protokollierung erfolgreicher Registrierungen (Projektplan 5.3).
+            await _auditLogger.LogAsync(user.Id, AuditAction.Register, success: true);
+
             return await IssueTokensAsync(user);
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequest request)
         {
@@ -96,6 +105,8 @@ namespace AzubiGehaltsCheck.Api.Controllers
 
             if (result.IsLockedOut)
             {
+                await _auditLogger.LogAsync(user.Id, AuditAction.Login, success: false);
+
                 return StatusCode(StatusCodes.Status423Locked, new ProblemDetails
                 {
                     Title = "Account locked.",
@@ -106,12 +117,17 @@ namespace AzubiGehaltsCheck.Api.Controllers
 
             if (!result.Succeeded)
             {
+                // Fehlversuch protokollieren (ohne Passwort, nur Benutzerkennung).
+                await _auditLogger.LogAsync(user.Id, AuditAction.Login, success: false);
+
                 return Unauthorized(new ProblemDetails
                 {
                     Title = "Invalid credentials.",
                     Status = StatusCodes.Status401Unauthorized
                 });
             }
+
+            await _auditLogger.LogAsync(user.Id, AuditAction.Login, success: true);
 
             return await IssueTokensAsync(user);
         }
